@@ -1,0 +1,2134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PD Case Manager</title>
+<style>
+  :root {
+    --bg: #0f1117;
+    --surface: #181c27;
+    --surface2: #1e2333;
+    --surface3: #242840;
+    --border: rgba(255,255,255,0.08);
+    --border2: rgba(255,255,255,0.14);
+    --text: #e8eaf2;
+    --text2: #8b92a8;
+    --text3: #555f7a;
+    --accent: #4f6ef7;
+    --accent2: #6c8bff;
+    --accent-bg: rgba(79,110,247,0.12);
+    --green: #2ec08a;
+    --green-bg: rgba(46,192,138,0.1);
+    --red: #e25a5a;
+    --red-bg: rgba(226,90,90,0.1);
+    --amber: #f0a940;
+    --amber-bg: rgba(240,169,64,0.1);
+    --purple: #a78bfa;
+    --purple-bg: rgba(167,139,250,0.1);
+    --teal: #38bdf8;
+    --teal-bg: rgba(56,189,248,0.1);
+    --radius: 10px;
+    --radius-sm: 6px;
+    --font: 'Georgia', serif;
+    --font-ui: 'Segoe UI', system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: var(--font-ui); font-size: 14px; min-height: 100vh; }
+
+  /* Layout */
+  #app { display: flex; height: 100vh; overflow: hidden; }
+  #sidebar { width: 260px; min-width: 260px; background: var(--surface); border-right: 1px solid var(--border); display: flex; flex-direction: column; overflow: hidden; }
+  #main { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+
+  /* Sidebar */
+  .sidebar-header { padding: 20px 16px 12px; border-bottom: 1px solid var(--border); }
+  .sidebar-header h1 { font-size: 13px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text2); font-family: var(--font-ui); }
+  .sidebar-header .app-name { font-size: 17px; font-weight: 700; color: var(--text); letter-spacing: -0.02em; margin-bottom: 2px; font-family: var(--font); }
+
+  #search-box { margin: 10px 12px; padding: 8px 10px; background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius-sm); color: var(--text); font-size: 13px; width: calc(100% - 24px); outline: none; }
+  #search-box:focus { border-color: var(--accent); }
+  #search-box::placeholder { color: var(--text3); }
+
+  .sidebar-filters { padding: 6px 12px; }
+  .filter-btn { display: block; width: 100%; text-align: left; padding: 6px 10px; background: none; border: none; color: var(--text2); font-size: 12px; cursor: pointer; border-radius: var(--radius-sm); font-family: var(--font-ui); transition: all 0.15s; margin-bottom: 2px; }
+  .filter-btn:hover { background: var(--surface2); color: var(--text); }
+  .filter-btn.active { background: var(--accent-bg); color: var(--accent2); }
+  .filter-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.07em; color: var(--text3); padding: 12px 10px 4px; }
+
+  #case-list { flex: 1; overflow-y: auto; padding: 6px 8px; }
+  .case-item { padding: 10px 10px; border-radius: var(--radius-sm); cursor: pointer; margin-bottom: 3px; transition: all 0.12s; border: 1px solid transparent; }
+  .case-item:hover { background: var(--surface2); }
+  .case-item.active { background: var(--accent-bg); border-color: rgba(79,110,247,0.25); }
+  .case-item-name { font-weight: 600; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .case-item-sub { font-size: 11px; color: var(--text2); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .case-item-badges { display: flex; gap: 4px; margin-top: 5px; flex-wrap: wrap; }
+
+  .btn-new { margin: 8px; padding: 9px; background: var(--accent); border: none; color: white; font-size: 13px; font-weight: 600; border-radius: var(--radius-sm); cursor: pointer; font-family: var(--font-ui); transition: opacity 0.15s; }
+  .btn-new:hover { opacity: 0.88; }
+
+  /* Badge */
+  .badge { display: inline-flex; align-items: center; font-size: 10px; font-weight: 600; padding: 2px 6px; border-radius: 999px; text-transform: uppercase; letter-spacing: 0.05em; white-space: nowrap; }
+  .badge-detained { background: var(--red-bg); color: var(--red); }
+  .badge-out { background: var(--green-bg); color: var(--green); }
+  .badge-imm { background: var(--amber-bg); color: var(--amber); }
+  .badge-codef { background: var(--purple-bg); color: var(--purple); }
+  .badge-stage { background: var(--teal-bg); color: var(--teal); }
+  .badge-app { background: var(--accent-bg); color: var(--accent2); }
+
+  /* Main area */
+  #main-header { padding: 0 0; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; background: var(--surface); min-height: 52px; }
+  .tab-bar { display: flex; height: 52px; align-items: flex-end; padding: 0 20px; gap: 0; }
+  .tab { padding: 0 16px; height: 42px; display: flex; align-items: center; font-size: 13px; color: var(--text2); cursor: pointer; border-bottom: 2px solid transparent; transition: all 0.15s; white-space: nowrap; }
+  .tab:hover { color: var(--text); }
+  .tab.active { color: var(--text); border-bottom-color: var(--accent); }
+  .main-actions { display: flex; gap: 8px; padding-right: 16px; }
+  .btn-sm { padding: 6px 12px; background: var(--surface2); border: 1px solid var(--border2); color: var(--text); font-size: 12px; border-radius: var(--radius-sm); cursor: pointer; font-family: var(--font-ui); transition: all 0.15s; white-space: nowrap; }
+  .btn-sm:hover { background: var(--surface3); }
+  .btn-danger { color: var(--red); }
+
+  #content { flex: 1; overflow-y: auto; padding: 24px; }
+
+  /* Empty state */
+  #empty-state { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; color: var(--text3); gap: 12px; }
+  #empty-state .empty-icon { font-size: 48px; opacity: 0.3; }
+  #empty-state p { font-size: 15px; }
+
+  /* Form styles */
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .form-grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; }
+  .form-full { grid-column: 1 / -1; }
+  .form-group { display: flex; flex-direction: column; gap: 5px; }
+  .form-group label { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text2); }
+  .form-group input, .form-group select, .form-group textarea {
+    background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius-sm);
+    color: var(--text); font-size: 13px; padding: 8px 10px; font-family: var(--font-ui); outline: none; transition: border-color 0.15s;
+  }
+  .form-group input:focus, .form-group select:focus, .form-group textarea:focus { border-color: var(--accent); }
+  .form-group textarea { resize: vertical; min-height: 80px; }
+  .form-group select option { background: var(--surface2); }
+  .toggle-row { display: flex; align-items: center; gap: 10px; }
+  .toggle { position: relative; width: 36px; height: 20px; cursor: pointer; flex-shrink: 0; }
+  .toggle input { opacity: 0; width: 0; height: 0; }
+  .toggle-slider { position: absolute; inset: 0; background: var(--surface3); border-radius: 999px; transition: 0.2s; }
+  .toggle-slider:before { content: ''; position: absolute; height: 14px; width: 14px; left: 3px; bottom: 3px; background: var(--text3); border-radius: 50%; transition: 0.2s; }
+  .toggle input:checked + .toggle-slider { background: var(--accent); }
+  .toggle input:checked + .toggle-slider:before { transform: translateX(16px); background: white; }
+  .toggle-label { font-size: 13px; color: var(--text); }
+
+  /* Sections */
+  .section { margin-bottom: 28px; }
+  .section-title { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; color: var(--text3); margin-bottom: 14px; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
+  .detail-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+  .detail-card { background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 12px; }
+  .detail-card .dc-label { font-size: 11px; color: var(--text3); margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.05em; }
+  .detail-card .dc-value { font-size: 14px; color: var(--text); font-weight: 500; }
+  .detail-card .dc-value.empty { color: var(--text3); font-style: italic; font-weight: 400; }
+
+  /* Court dates / motion list */
+  .event-list { display: flex; flex-direction: column; gap: 8px; }
+  .event-item { background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 12px 14px; display: flex; align-items: center; gap: 14px; }
+  .event-date { font-size: 13px; font-weight: 700; color: var(--accent2); min-width: 90px; font-variant-numeric: tabular-nums; }
+  .event-type { font-size: 12px; color: var(--text2); min-width: 100px; }
+  .event-desc { font-size: 13px; color: var(--text); flex: 1; }
+  .event-actions { display: flex; gap: 6px; }
+  .btn-icon { background: none; border: none; color: var(--text3); cursor: pointer; padding: 4px 6px; border-radius: 4px; font-size: 13px; transition: all 0.12s; }
+  .btn-icon:hover { background: var(--surface3); color: var(--text); }
+
+  /* Notes / documents */
+  .note-item { background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 14px; margin-bottom: 8px; }
+  .note-meta { font-size: 11px; color: var(--text3); margin-bottom: 6px; }
+  .note-body { font-size: 13px; line-height: 1.65; white-space: pre-wrap; }
+  .doc-item { display: flex; align-items: center; gap: 10px; padding: 10px 14px; background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius-sm); margin-bottom: 6px; }
+  .doc-icon { font-size: 18px; }
+  .doc-name { font-size: 13px; flex: 1; }
+  .doc-meta { font-size: 11px; color: var(--text3); }
+
+  /* Plea offers */
+  .offer-item { background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; margin-bottom: 10px; }
+  .offer-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+  .offer-status { font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 999px; }
+  .offer-open { background: var(--teal-bg); color: var(--teal); }
+  .offer-accepted { background: var(--green-bg); color: var(--green); }
+  .offer-rejected { background: var(--red-bg); color: var(--red); }
+  .offer-expired { background: var(--surface3); color: var(--text3); }
+  .offer-detail { font-size: 13px; color: var(--text2); margin-bottom: 4px; }
+  .offer-detail span { color: var(--text); font-weight: 500; }
+  .offer-notes { font-size: 13px; color: var(--text2); margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border); }
+
+  /* Modal */
+  .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.7); z-index: 100; display: flex; align-items: center; justify-content: center; padding: 20px; }
+  .modal { background: var(--surface); border: 1px solid var(--border2); border-radius: var(--radius); padding: 24px; width: 100%; max-width: 620px; max-height: 90vh; overflow-y: auto; }
+  .modal h2 { font-size: 16px; font-weight: 700; margin-bottom: 20px; color: var(--text); }
+  .modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; }
+  .btn-primary { padding: 8px 18px; background: var(--accent); border: none; color: white; font-size: 13px; font-weight: 600; border-radius: var(--radius-sm); cursor: pointer; font-family: var(--font-ui); }
+  .btn-cancel { padding: 8px 16px; background: var(--surface2); border: 1px solid var(--border2); color: var(--text2); font-size: 13px; border-radius: var(--radius-sm); cursor: pointer; font-family: var(--font-ui); }
+
+  /* Cal sync badge */
+  .cal-badge { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; padding: 4px 8px; border-radius: 999px; background: var(--green-bg); color: var(--green); }
+  .cal-badge.disconnected { background: var(--surface2); color: var(--text3); }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--surface3); border-radius: 3px; }
+
+  /* Stat bar */
+  .stat-bar { display: flex; gap: 2px; padding: 10px 20px; background: var(--surface); border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+  .stat { padding: 4px 12px; font-size: 12px; color: var(--text2); border-right: 1px solid var(--border); }
+  .stat:last-child { border-right: none; }
+  .stat strong { color: var(--text); }
+
+  /* Case header */
+  .case-header-bar { display: flex; align-items: center; gap: 12px; padding: 18px 24px 0; flex-wrap: wrap; }
+  .case-title { font-size: 22px; font-weight: 700; color: var(--text); font-family: var(--font); letter-spacing: -0.02em; }
+  .case-subtitle { font-size: 13px; color: var(--text2); }
+
+  /* Add row buttons */
+  .add-row { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px dashed var(--border2); border-radius: var(--radius-sm); color: var(--text3); font-size: 13px; cursor: pointer; transition: all 0.15s; margin-top: 8px; background: none; width: 100%; font-family: var(--font-ui); }
+  .add-row:hover { border-color: var(--accent); color: var(--accent2); background: var(--accent-bg); }
+
+  /* Google Cal auth button */
+  #gcal-btn { display: flex; align-items: center; gap: 6px; }
+
+  /* Responsive tab content */
+  .tab-pane { display: none; }
+  .tab-pane.active { display: block; }
+
+  /* Quick overview badges row */
+  .case-badges-row { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 24px 0; }
+
+  .badge-bw { background: rgba(226,90,90,0.18); color: #f87171; border: 1px solid rgba(226,90,90,0.3); }
+  .case-item.bw { border-left: 3px solid var(--red); opacity: 0.85; }
+  .badge-closed { background: rgba(85,95,122,0.2); color: var(--text3); border: 1px solid rgba(85,95,122,0.3); }
+  .badge-downgraded { background: rgba(56,189,248,0.12); color: var(--teal); border: 1px solid rgba(56,189,248,0.25); }
+  .case-item.inactive { opacity: 0.6; }
+
+  /* Dashboard case table */
+  .dash-table { width:100%; border-collapse:collapse; }
+  .dash-th { text-align:left; font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:0.07em; color:var(--text3); padding:8px 12px; border-bottom:2px solid var(--border); white-space:nowrap; }
+  .dash-tr { border-bottom:1px solid var(--border); cursor:pointer; transition:background 0.12s; }
+  .dash-tr:hover { background:var(--surface2); }
+  .dash-tr.bw-row { border-left:3px solid var(--red); }
+  .dash-td { padding:11px 12px; font-size:13px; vertical-align:middle; }
+  .dash-name { font-weight:600; color:var(--text); }
+  .dash-sub { font-size:11px; color:var(--text3); margin-top:2px; }
+  .upcoming-strip { background:var(--amber-bg); border:1px solid rgba(240,169,64,0.25); border-radius:var(--radius-sm); padding:10px 14px; margin-bottom:16px; font-size:13px; color:var(--amber); display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+  .upcoming-pill { background:rgba(240,169,64,0.15); border-radius:999px; padding:2px 10px; font-size:12px; cursor:pointer; white-space:nowrap; }
+  .upcoming-pill:hover { background:rgba(240,169,64,0.3); }
+  .app-item { background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 12px 14px; margin-bottom: 6px; display: flex; align-items: flex-start; gap: 12px; }
+  .app-info { flex: 1; }
+  .app-name { font-size: 13px; font-weight: 600; }
+  .app-status { font-size: 12px; color: var(--text2); margin-top: 2px; }
+  .app-date { font-size: 11px; color: var(--text3); margin-top: 3px; }
+
+  /* To Do items */
+  .todo-section-header { display: flex; align-items: center; justify-content: space-between; margin: 20px 0 8px; }
+  .todo-section-label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.09em; color: var(--text3); }
+  .todo-item { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius-sm); margin-bottom: 5px; transition: all 0.15s; }
+  .todo-item.done { opacity: 0.45; }
+  .todo-item.done .todo-text { text-decoration: line-through; color: var(--text3); }
+  .todo-check { width: 18px; height: 18px; min-width: 18px; border-radius: 4px; border: 1.5px solid var(--border2); background: transparent; cursor: pointer; display: flex; align-items: center; justify-content: center; margin-top: 1px; transition: all 0.15s; font-size: 11px; color: transparent; }
+  .todo-check.checked { background: var(--accent); border-color: var(--accent); color: white; }
+  .todo-body { flex: 1; }
+  .todo-text { font-size: 13px; line-height: 1.5; }
+  .todo-meta { display: flex; gap: 10px; margin-top: 4px; flex-wrap: wrap; }
+  .todo-priority { font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 999px; text-transform: uppercase; letter-spacing: 0.05em; }
+  .todo-priority.high { background: var(--red-bg); color: var(--red); }
+  .todo-priority.medium { background: var(--amber-bg); color: var(--amber); }
+  .todo-priority.low { background: var(--green-bg); color: var(--green); }
+  .todo-due { font-size: 11px; color: var(--text3); }
+  .todo-due.overdue { color: var(--red); font-weight: 600; }
+  .todo-category-tag { font-size: 10px; color: var(--text3); background: var(--surface3); padding: 1px 6px; border-radius: 999px; }
+  .todo-progress { display: flex; gap: 10px; margin-bottom: 16px; flex-wrap: wrap; }
+  .todo-stat { font-size: 12px; color: var(--text2); }
+  .todo-stat strong { color: var(--text); }
+  .progress-bar-wrap { height: 4px; background: var(--surface3); border-radius: 2px; margin-bottom: 16px; }
+  .progress-bar-fill { height: 4px; background: var(--accent); border-radius: 2px; transition: width 0.3s; }
+</style>
+</head>
+<body>
+<div id="app">
+  <!-- Sidebar -->
+  <div id="sidebar">
+    <div class="sidebar-header">
+      <div class="app-name">⚖ Case Manager</div>
+      <div style="font-size:11px;color:var(--text3);margin-top:2px;">Public Defender – Confidential</div>
+    </div>
+    <input id="search-box" type="text" placeholder="Search cases, docket #, client..." oninput="filterCases()">
+    <div class="sidebar-filters">
+      <div class="filter-label">Active Cases</div>
+      <button class="filter-btn" onclick="showDashboard()" id="dash-nav-btn" style="font-weight:600;color:var(--text);">🏠 Case Dashboard</button>
+      <button class="filter-btn active" onclick="setFilter('all',this)">All Cases</button>
+      <button class="filter-btn" onclick="setFilter('detained',this)">⛓ Detained</button>
+      <button class="filter-btn" onclick="setFilter('imm',this)">🛂 Immigration Issues</button>
+      <button class="filter-btn" onclick="setFilter('pending_sentencing',this)">📋 Pending Sentencing</button>
+      <button class="filter-btn" onclick="setFilter('upcoming',this)">📅 Court Date This Week</button>
+      <button class="filter-btn" onclick="setFilter('competency',this)">🧠 Competency Issues</button>
+      <div class="filter-label" style="margin-top:8px;">Bench Warrants</div>
+      <button class="filter-btn" id="bw-filter-btn" onclick="setFilter('bench_warrant',this)" style="color:var(--red);">🚨 Bench Warrant Roll</button>
+      <div class="filter-label" style="margin-top:8px;">Inactive</div>
+      <button class="filter-btn" onclick="setFilter('closed',this)" style="color:var(--text3);">✓ Closed Cases</button>
+      <button class="filter-btn" onclick="setFilter('downgraded',this)" style="color:var(--text3);">⬇ Downgraded Cases</button>
+    </div>
+    <div id="case-list"></div>
+    <button class="btn-new" onclick="openNewCaseModal()">+ New Case</button>
+  </div>
+
+  <!-- Main -->
+  <div id="main">
+    <div class="stat-bar" id="stat-bar"></div>
+
+    <div id="empty-state" style="display:none;">
+      <div class="empty-icon">⚖</div>
+      <p>Select a case or create a new one</p>
+    </div>
+
+    <!-- DASHBOARD / CASE LIST VIEW -->
+    <div id="dashboard-view" style="flex:1; overflow-y:auto; padding:24px;">
+      <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:20px;">
+        <div>
+          <div style="font-size:20px; font-weight:700; font-family:var(--font); letter-spacing:-0.02em;">All Cases</div>
+          <div style="font-size:13px; color:var(--text2); margin-top:2px;">Superior Court, Union County — Public Defender</div>
+        </div>
+        <button class="btn-sm" style="background:var(--accent);border-color:var(--accent);color:white;font-weight:600;" onclick="openNewCaseModal()">+ New Case</button>
+      </div>
+
+      <!-- Dashboard filters / sort bar -->
+      <div style="display:flex; gap:8px; margin-bottom:16px; flex-wrap:wrap; align-items:center;">
+        <input id="dash-search" type="text" placeholder="Search name, docket, charge..." oninput="renderDashboard()" style="padding:7px 10px;background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius-sm);color:var(--text);font-size:13px;outline:none;min-width:220px;">
+        <select id="dash-filter" onchange="renderDashboard()" style="padding:7px 10px;background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius-sm);color:var(--text);font-size:13px;outline:none;">
+          <option value="active">Active Cases</option>
+          <option value="bench_warrant">Bench Warrants</option>
+          <option value="closed">Closed Cases</option>
+          <option value="downgraded">Downgraded Cases</option>
+          <option value="all">All Cases</option>
+          <option value="detained">Detained</option>
+          <option value="imm">Immigration Issues</option>
+          <option value="pending_sentencing">Pending Sentencing</option>
+          <option value="competency">Competency Issues</option>
+          <option value="upcoming">Court Date This Week</option>
+        </select>
+        <select id="dash-sort" onchange="renderDashboard()" style="padding:7px 10px;background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius-sm);color:var(--text);font-size:13px;outline:none;">
+          <option value="name">Sort: Name</option>
+          <option value="next_date">Sort: Next Court Date</option>
+          <option value="stage">Sort: Case Stage</option>
+          <option value="created">Sort: Date Added</option>
+        </select>
+        <div id="dash-count" style="margin-left:auto;font-size:12px;color:var(--text3);"></div>
+      </div>
+
+      <!-- Upcoming dates alert strip -->
+      <div id="dash-upcoming-strip"></div>
+
+      <!-- Case table -->
+      <div id="dash-table"></div>
+    </div>
+
+    <div id="case-view" style="display:none; flex:1; flex-direction:column; overflow:hidden;">
+      <div class="case-header-bar">
+        <div>
+          <div class="case-title" id="cv-name"></div>
+          <div class="case-subtitle" id="cv-sub"></div>
+        </div>
+        <div style="margin-left:auto; display:flex; gap:8px; align-items:center;">
+          <button class="btn-sm" id="bw-toggle-btn" onclick="toggleBenchWarrant()" style="display:none;"></button>
+          <button class="btn-sm" id="close-toggle-btn" onclick="toggleCaseClosed()" style="display:none;"></button>
+          <button class="btn-sm" id="downgrade-toggle-btn" onclick="toggleCaseDowngraded()" style="display:none;"></button>
+          <button class="btn-sm" onclick="openEditCaseModal()">✏ Edit</button>
+          <button class="btn-sm btn-danger" onclick="deleteCurrentCase()">✕ Delete</button>
+        </div>
+      </div>
+      <div class="case-badges-row" id="cv-badges"></div>
+
+      <div id="main-header">
+        <div class="tab-bar" id="tab-bar">
+          <div class="tab active" onclick="switchTab('overview',this)">Overview</div>
+          <div class="tab" onclick="switchTab('calendar',this)">Court Dates & Schedule</div>
+          <div class="tab" onclick="switchTab('plea',this)">Plea Offers</div>
+          <div class="tab" onclick="switchTab('applications',this)">Applications</div>
+          <div class="tab" onclick="switchTab('documents',this)">Documents</div>
+          <div class="tab" onclick="switchTab('notes',this)">Notes</div>
+          <div class="tab" onclick="switchTab('todos',this)">To Do</div>
+        </div>
+        <div class="main-actions">
+          <button class="btn-sm" id="gcal-btn" onclick="openGCalAuth()">
+            <span id="gcal-status-icon">🗓</span> Google Calendar
+          </button>
+        </div>
+      </div>
+
+      <div id="content">
+        <!-- OVERVIEW TAB -->
+        <div id="tab-overview" class="tab-pane active">
+          <div class="section">
+            <div class="section-title">Case Details</div>
+            <div class="detail-grid" id="ov-case-details"></div>
+          </div>
+          <div class="section">
+            <div class="section-title">Client Information</div>
+            <div class="detail-grid" id="ov-client-details"></div>
+          </div>
+          <div class="section">
+            <div class="section-title">Status Flags</div>
+            <div class="detail-grid" id="ov-flags"></div>
+          </div>
+          <div class="section" id="ov-codef-section" style="display:none;">
+            <div class="section-title">Co-Defendants</div>
+            <div id="ov-codef-list"></div>
+          </div>
+          <div class="section" id="ov-emergency-section" style="display:none;">
+            <div class="section-title">Emergency Contacts</div>
+            <div id="ov-emergency-list"></div>
+          </div>
+          <div class="section" id="ov-imm-section" style="display:none;">
+            <div class="section-title">Immigration Details</div>
+            <div id="ov-imm-details"></div>
+          </div>
+          <div class="section" id="ov-competency-section" style="display:none;">
+            <div class="section-title">Competency</div>
+            <div id="ov-competency-details"></div>
+          </div>
+          <div class="section">
+            <div class="section-title">Next Court Date</div>
+            <div id="ov-next-date" style="font-size:15px; color:var(--text2);">No upcoming dates</div>
+          </div>
+        </div>
+
+        <!-- CALENDAR TAB -->
+        <div id="tab-calendar" class="tab-pane">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+            <div style="font-size:13px; color:var(--text2);">Court dates, motion deadlines, and hearings</div>
+            <button class="btn-sm" onclick="openAddEventModal()">+ Add Date</button>
+          </div>
+          <div id="events-list" class="event-list"></div>
+        </div>
+
+        <!-- PLEA OFFERS TAB -->
+        <div id="tab-plea" class="tab-pane">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+            <div style="font-size:13px; color:var(--text2);">Track all plea offers and their status</div>
+            <button class="btn-sm" onclick="openAddOfferModal()">+ Add Offer</button>
+          </div>
+          <div id="offers-list"></div>
+        </div>
+
+        <!-- APPLICATIONS TAB -->
+        <div id="tab-applications" class="tab-pane">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+            <div style="font-size:13px; color:var(--text2);">Diversion programs, PTI, statutory waivers, and other applications</div>
+            <button class="btn-sm" onclick="openAddAppModal()">+ Add Application</button>
+          </div>
+          <div id="apps-list"></div>
+        </div>
+
+        <!-- DOCUMENTS TAB -->
+        <div id="tab-documents" class="tab-pane">
+          <div style="background:var(--amber-bg); border:1px solid rgba(240,169,64,0.25); border-radius:var(--radius-sm); padding:12px 16px; margin-bottom:16px; font-size:13px; color:var(--amber);">
+            ⚠ Discovery and sensitive documents are stored locally on your machine. This section tracks document <em>references</em> — file names, locations, and notes — without storing file contents in browser storage.
+          </div>
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+            <div style="font-size:13px; color:var(--text2);">Document references and local file paths</div>
+            <button class="btn-sm" onclick="openAddDocModal()">+ Add Reference</button>
+          </div>
+          <div id="docs-list"></div>
+        </div>
+
+        <!-- NOTES TAB -->
+        <div id="tab-notes" class="tab-pane">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+            <div style="font-size:13px; color:var(--text2);">Case notes, strategy, and observations</div>
+            <button class="btn-sm" onclick="openAddNoteModal()">+ Add Note</button>
+          </div>
+          <div id="notes-list"></div>
+        </div>
+
+        <!-- TO DO TAB -->
+        <div id="tab-todos" class="tab-pane">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+            <div style="font-size:13px; color:var(--text2);">Action items and tasks for this case</div>
+            <button class="btn-sm" onclick="openAddTodoModal()">+ Add Task</button>
+          </div>
+          <div id="todo-progress-bar-wrap" class="progress-bar-wrap"><div id="todo-progress-bar-fill" class="progress-bar-fill" style="width:0%"></div></div>
+          <div id="todo-stats" class="todo-progress"></div>
+          <div id="todos-list"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODALS -->
+<div id="modal-container"></div>
+
+<script>
+// ═══════════════════════════════════════════════════════
+// DATA LAYER — localStorage
+// ═══════════════════════════════════════════════════════
+const STORE_KEY = 'pd_case_manager_v2';
+let state = { cases: [], gcal_token: null };
+let currentCaseId = null;
+let currentFilter = 'all';
+let currentTab = 'overview';
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORE_KEY);
+    if (raw) state = JSON.parse(raw);
+    if (!state.cases) state.cases = [];
+  } catch(e) { console.error(e); }
+}
+function saveState() {
+  localStorage.setItem(STORE_KEY, JSON.stringify(state));
+}
+function getCase(id) { return state.cases.find(c => c.id === id); }
+function getCurrentCase() { return getCase(currentCaseId); }
+
+function genId() { return Date.now().toString(36) + Math.random().toString(36).slice(2,7); }
+function today() { return new Date().toISOString().slice(0,10); }
+function fmtDate(d) {
+  if (!d) return '—';
+  const [y,m,day] = d.split('-');
+  const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  return `${months[parseInt(m)-1]} ${parseInt(day)}, ${y}`;
+}
+
+// ═══════════════════════════════════════════════════════
+// RENDER SIDEBAR
+// ═══════════════════════════════════════════════════════
+function filterCases() { renderSidebar(); }
+function setFilter(f, btn) {
+  currentFilter = f;
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderSidebar();
+}
+
+function renderSidebar() {
+  const q = (document.getElementById('search-box').value || '').toLowerCase();
+  let cases = state.cases;
+
+  if (currentFilter === 'bench_warrant') {
+    cases = cases.filter(c => c.bench_warrant);
+  } else if (currentFilter === 'closed') {
+    cases = cases.filter(c => c.case_closed && !c.bench_warrant);
+  } else if (currentFilter === 'downgraded') {
+    cases = cases.filter(c => c.case_downgraded && !c.bench_warrant);
+  } else {
+    // All active filters exclude bench warrant, closed, and downgraded cases
+    cases = cases.filter(c => !c.bench_warrant && !c.case_closed && !c.case_downgraded);
+    if (currentFilter === 'detained') cases = cases.filter(c => c.detained);
+    else if (currentFilter === 'imm') cases = cases.filter(c => c.immigration_issues);
+    else if (currentFilter === 'pending_sentencing') cases = cases.filter(c => c.stage === 'pending_sentencing');
+    else if (currentFilter === 'competency') cases = cases.filter(c => c.competency_issue);
+    else if (currentFilter === 'upcoming') {
+      const now = new Date(); const end = new Date(); end.setDate(end.getDate()+7);
+      cases = cases.filter(c => (c.events||[]).some(e => { const d=new Date(e.date); return d>=now && d<=end; }));
+    }
+  }
+
+  if (q) cases = cases.filter(c =>
+    (c.client_name||'').toLowerCase().includes(q) ||
+    (c.docket_number||'').toLowerCase().includes(q) ||
+    (c.indictment_number||'').toLowerCase().includes(q) ||
+    (c.charge||'').toLowerCase().includes(q)
+  );
+
+  cases = [...cases].sort((a,b) => (a.client_name||'').localeCompare(b.client_name||''));
+
+  const el = document.getElementById('case-list');
+  if (cases.length === 0) {
+    el.innerHTML = `<div style="padding:16px;font-size:12px;color:var(--text3);text-align:center;">No cases found</div>`;
+    return;
+  }
+  el.innerHTML = cases.map(c => {
+    const badges = [];
+    if (c.bench_warrant) badges.push(`<span class="badge badge-bw">🚨 Bench Warrant</span>`);
+    else if (c.case_closed) badges.push(`<span class="badge badge-closed">✓ Closed</span>`);
+    else if (c.case_downgraded) badges.push(`<span class="badge badge-downgraded">⬇ Downgraded</span>`);
+    else if (c.detained) badges.push(`<span class="badge badge-detained">Detained</span>`);
+    else badges.push(`<span class="badge badge-out">Out</span>`);
+    if (c.immigration_issues) badges.push(`<span class="badge badge-imm">Imm.</span>`);
+    if (c.competency_issue) badges.push(`<span class="badge" style="background:rgba(167,139,250,0.15);color:#c4b5fd;">🧠 Competency</span>`);
+    if (c.co_defendants && c.co_defendants.length > 0) badges.push(`<span class="badge badge-codef">Co-Def</span>`);
+    const stageLabel = stageText(c.stage);
+    if (stageLabel) badges.push(`<span class="badge badge-stage">${stageLabel}</span>`);
+
+    const nextDate = getNextEventDate(c);
+    const sub = [c.docket_number, c.charge].filter(Boolean).join(' · ');
+    const inactiveClass = (c.case_closed || c.case_downgraded) ? ' inactive' : '';
+    return `<div class="case-item${c.id===currentCaseId?' active':''}${c.bench_warrant?' bw':''}${inactiveClass}" onclick="selectCase('${c.id}')">
+      <div class="case-item-name">${c.client_name || 'Unnamed Client'}</div>
+      ${sub ? `<div class="case-item-sub">${sub}</div>` : ''}
+      ${c.bench_warrant && c.bw_date ? `<div class="case-item-sub" style="color:var(--red);">BW issued: ${fmtDate(c.bw_date)}</div>` : (nextDate ? `<div class="case-item-sub">Next: ${fmtDate(nextDate)}</div>` : '')}
+      <div class="case-item-badges">${badges.join('')}</div>
+    </div>`;
+  }).join('');
+}
+
+function stageText(s) {
+  const m = { pre_indictment:'Pre-Indictment', pending_grand_jury:'Pending Grand Jury', indicted:'Indicted', arraigned:'Arraigned', pretrial:'Pretrial', trial:'Trial', pending_sentencing:'Pending Sentencing', sentenced:'Sentenced', appeal:'Appeal', closed:'Closed' };
+  return m[s] || s || '';
+}
+
+function getNextEventDate(c) {
+  const today = new Date().toISOString().slice(0,10);
+  const future = (c.events||[]).filter(e => e.date >= today).sort((a,b) => a.date.localeCompare(b.date));
+  return future.length ? future[0].date : null;
+}
+
+// ═══════════════════════════════════════════════════════
+// STAT BAR
+// ═══════════════════════════════════════════════════════
+function renderStatBar() {
+  const total = state.cases.length;
+  const detained = state.cases.filter(c=>c.detained).length;
+  const imm = state.cases.filter(c=>c.immigration_issues).length;
+  const sentences = state.cases.filter(c=>c.stage==='pending_sentencing').length;
+  const now = new Date(); const end = new Date(); end.setDate(end.getDate()+7);
+  const upcoming = state.cases.filter(c=>(c.events||[]).some(e=>{const d=new Date(e.date);return d>=now&&d<=end;})).length;
+  const bw = state.cases.filter(c=>c.bench_warrant).length;
+  const closed = state.cases.filter(c=>c.case_closed).length;
+  const downgraded = state.cases.filter(c=>c.case_downgraded).length;
+  document.getElementById('stat-bar').innerHTML = `
+    <div class="stat"><strong>${total - bw - closed - downgraded}</strong> Active Cases</div>
+    <div class="stat"><strong style="color:var(--red)">${bw}</strong> Bench Warrants</div>
+    <div class="stat"><strong style="color:var(--text3)">${closed}</strong> Closed</div>
+    <div class="stat"><strong style="color:var(--teal)">${downgraded}</strong> Downgraded</div>
+    <div class="stat"><strong style="color:var(--red)">${detained}</strong> Detained</div>
+    <div class="stat"><strong style="color:var(--amber)">${imm}</strong> Imm. Issues</div>
+    <div class="stat"><strong style="color:var(--teal)">${sentences}</strong> Pending Sentencing</div>
+    <div class="stat"><strong style="color:var(--green)">${upcoming}</strong> Dates This Week</div>
+  `;
+}
+
+// ═══════════════════════════════════════════════════════
+// SELECT & RENDER CASE
+// ═══════════════════════════════════════════════════════
+function selectCase(id) {
+  currentCaseId = id;
+  currentTab = 'overview';
+  document.getElementById('dashboard-view').style.display = 'none';
+  renderSidebar();
+  renderCaseView();
+  document.getElementById('empty-state').style.display = 'none';
+  document.getElementById('case-view').style.display = 'flex';
+}
+
+function renderCaseView() {
+  const c = getCurrentCase();
+  if (!c) return;
+
+  document.getElementById('cv-name').textContent = c.client_name || 'Unnamed Client';
+  document.getElementById('cv-sub').textContent = [c.docket_number, c.charge, c.court].filter(Boolean).join(' · ');
+
+  // Badges
+  const badges = [];
+  if (c.case_closed) {
+    badges.push(`<span class="badge badge-closed">✓ Closed${c.closed_date ? ' — '+fmtDate(c.closed_date) : ''}</span>`);
+  } else if (c.case_downgraded) {
+    badges.push(`<span class="badge badge-downgraded">⬇ Downgraded${c.downgraded_date ? ' — '+fmtDate(c.downgraded_date) : ''}</span>`);
+  } else if (c.bench_warrant) {
+    badges.push(`<span class="badge badge-bw">🚨 Bench Warrant${c.bw_date ? ' — issued '+fmtDate(c.bw_date) : ''}</span>`);
+  } else {
+    if (c.detained) badges.push(`<span class="badge badge-detained">⛓ Detained</span>`);
+    else badges.push(`<span class="badge badge-out">✓ Out of Custody</span>`);
+  }
+  if (c.immigration_issues) badges.push(`<span class="badge badge-imm">🛂 Immigration Issues</span>`);
+  if (c.competency_issue) badges.push(`<span class="badge" style="background:rgba(167,139,250,0.15);color:#c4b5fd;">🧠 Competency Challenge</span>`);
+  if (c.co_defendants && c.co_defendants.length) badges.push(`<span class="badge badge-codef">Co-Defendants: ${c.co_defendants.length}</span>`);
+  if (c.stage) badges.push(`<span class="badge badge-stage">${stageText(c.stage)}</span>`);
+  document.getElementById('cv-badges').innerHTML = badges.join('');
+
+  // BW toggle button — hide if closed or downgraded
+  const bwBtn = document.getElementById('bw-toggle-btn');
+  if (c.case_closed || c.case_downgraded) {
+    bwBtn.style.display = 'none';
+  } else {
+    bwBtn.style.display = 'inline-flex';
+    if (c.bench_warrant) {
+      bwBtn.textContent = '✓ Return to Active Roll';
+      bwBtn.style.color = 'var(--green)';
+      bwBtn.style.borderColor = 'rgba(46,192,138,0.3)';
+    } else {
+      bwBtn.textContent = '🚨 Issue Bench Warrant';
+      bwBtn.style.color = 'var(--red)';
+      bwBtn.style.borderColor = 'rgba(226,90,90,0.3)';
+    }
+  }
+
+  // Close case button
+  const closeBtn = document.getElementById('close-toggle-btn');
+  closeBtn.style.display = 'inline-flex';
+  if (c.case_closed) {
+    closeBtn.textContent = '↩ Reopen Case';
+    closeBtn.style.color = 'var(--green)';
+    closeBtn.style.borderColor = 'rgba(46,192,138,0.3)';
+  } else {
+    closeBtn.textContent = '✓ Close Case';
+    closeBtn.style.color = 'var(--text2)';
+    closeBtn.style.borderColor = '';
+  }
+
+  // Downgrade button
+  const downBtn = document.getElementById('downgrade-toggle-btn');
+  downBtn.style.display = 'inline-flex';
+  if (c.case_downgraded) {
+    downBtn.textContent = '↩ Undo Downgrade';
+    downBtn.style.color = 'var(--green)';
+    downBtn.style.borderColor = 'rgba(46,192,138,0.3)';
+  } else {
+    downBtn.textContent = '⬇ Downgrade';
+    downBtn.style.color = 'var(--teal)';
+    downBtn.style.borderColor = 'rgba(56,189,248,0.3)';
+  }
+
+  // Switch to overview tab
+  switchTab(currentTab);
+}
+
+function renderOverview() {
+  const c = getCurrentCase(); if (!c) return;
+
+  // Case details
+  const caseFields = [
+    ['Docket Number', c.docket_number],
+    ['Indictment Number', c.indictment_number],
+    ['Charge(s)', c.charge],
+    ['Court', c.court],
+    ['Judge', c.judge],
+    ['Prosecutor / ADA', c.prosecutor],
+    ['Date of Arrest', fmtDate(c.arrest_date)],
+    ['Date of Indictment', fmtDate(c.indictment_date)],
+    ['Case Stage', stageText(c.stage)],
+  ];
+  document.getElementById('ov-case-details').innerHTML = caseFields.map(([l,v]) =>
+    `<div class="detail-card"><div class="dc-label">${l}</div><div class="dc-value${!v?' empty':''}">${v||'Not set'}</div></div>`
+  ).join('');
+
+  // Client details
+  const clientFields = [
+    ['Full Name', c.client_name],
+    ['Date of Birth', fmtDate(c.client_dob)],
+    ['Phone', c.client_phone],
+    ['Email', c.client_email],
+    ['Address', c.client_address],
+    ['Jail / Facility', c.detained ? (c.facility||'Unknown facility') : 'Not detained'],
+    ['Booking Number', c.booking_number],
+    ['SBI / State ID', c.sbi_number],
+  ];
+  document.getElementById('ov-client-details').innerHTML = clientFields.map(([l,v]) =>
+    `<div class="detail-card"><div class="dc-label">${l}</div><div class="dc-value${!v?' empty':''}">${v||'Not set'}</div></div>`
+  ).join('');
+
+  // Flags
+  const flagItems = [
+    ['Custody Status', c.detained ? '<span class="badge badge-detained">⛓ Detained</span>' : '<span class="badge badge-out">✓ Out of Custody</span>', true],
+    ['Immigration Issues', c.immigration_issues ? '<span class="badge badge-imm">Yes — flag for immigration counsel</span>' : '<span style="color:var(--text3)">No</span>', true],
+    ['Co-Defendants', c.co_defendants&&c.co_defendants.length ? `<span class="badge badge-codef">${c.co_defendants.length} co-defendant(s)</span>` : '<span style="color:var(--text3)">None</span>', true],
+  ];
+  document.getElementById('ov-flags').innerHTML = flagItems.map(([l,v]) =>
+    `<div class="detail-card"><div class="dc-label">${l}</div><div class="dc-value">${v}</div></div>`
+  ).join('');
+
+  // Co-defendants
+  if (c.co_defendants && c.co_defendants.length) {
+    document.getElementById('ov-codef-section').style.display = 'block';
+    document.getElementById('ov-codef-list').innerHTML = c.co_defendants.map(d =>
+      `<div class="detail-card" style="margin-bottom:6px;">
+        <div class="dc-label">Name</div><div class="dc-value">${d.name||'—'}</div>
+        ${d.attorney ? `<div class="dc-label" style="margin-top:6px;">Attorney</div><div class="dc-value">${d.attorney}</div>` : ''}
+        ${d.notes ? `<div class="dc-label" style="margin-top:6px;">Notes</div><div class="dc-value">${d.notes}</div>` : ''}
+      </div>`
+    ).join('');
+  } else {
+    document.getElementById('ov-codef-section').style.display = 'none';
+  }
+
+  // Emergency contacts
+  if (c.emergency_contacts && c.emergency_contacts.length) {
+    document.getElementById('ov-emergency-section').style.display = 'block';
+    document.getElementById('ov-emergency-list').innerHTML = c.emergency_contacts.map(ec =>
+      `<div class="detail-card" style="margin-bottom:6px;">
+        <div class="dc-label">Name</div><div class="dc-value">${esc(ec.name)||'—'}</div>
+        ${ec.relationship ? `<div class="dc-label" style="margin-top:6px;">Relationship</div><div class="dc-value">${esc(ec.relationship)}</div>` : ''}
+        ${ec.phone ? `<div class="dc-label" style="margin-top:6px;">Phone</div><div class="dc-value"><a href="tel:${esc(ec.phone)}" style="color:var(--accent2);text-decoration:none;">${esc(ec.phone)}</a></div>` : ''}
+        ${ec.notes ? `<div class="dc-label" style="margin-top:6px;">Notes</div><div class="dc-value">${esc(ec.notes)}</div>` : ''}
+      </div>`
+    ).join('');
+  } else {
+    document.getElementById('ov-emergency-section').style.display = 'none';
+  }
+
+  // Immigration details
+  if (c.immigration_issues) {
+    document.getElementById('ov-imm-section').style.display = 'block';
+    const immFields = [
+      ['Immigration Status', c.imm_status],
+      ['ICE Detained', c.imm_ice_detained ? 'Yes' : (c.imm_ice_detained===false ? 'No' : null)],
+      ['ICE Detention Facility', c.imm_ice_facility],
+      ['Deported / Removed', c.imm_deported ? 'Yes' : (c.imm_deported===false ? 'No' : null)],
+      ['Country of Origin', c.imm_country],
+      ['Immigration Attorney', c.imm_attorney],
+    ];
+    let immHTML = `<div class="detail-grid">${immFields.map(([l,v])=>
+      `<div class="detail-card"><div class="dc-label">${l}</div><div class="dc-value${!v?' empty':''}">${v||'Not set'}</div></div>`
+    ).join('')}</div>`;
+    if (c.imm_notes) immHTML += `<div style="margin-top:12px;background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius-sm);padding:12px;font-size:13px;color:var(--text2);white-space:pre-wrap;">${esc(c.imm_notes)}</div>`;
+    document.getElementById('ov-imm-details').innerHTML = immHTML;
+  } else {
+    document.getElementById('ov-imm-section').style.display = 'none';
+  }
+
+  // Competency details
+  if (c.competency_issue) {
+    document.getElementById('ov-competency-section').style.display = 'block';
+    const compFields = [
+      ['Competency Challenge', 'Active'],
+      ['Evaluation Status', c.comp_eval_status],
+      ['Evaluator / Expert', c.comp_evaluator],
+      ['Date of Evaluation', fmtDate(c.comp_eval_date)],
+      ['Determination', c.comp_determination],
+      ['Next Evaluation Date', fmtDate(c.comp_next_eval_date)],
+      ['Facility (if committed)', c.comp_facility],
+    ];
+    let compHTML = `<div class="detail-grid">${compFields.map(([l,v])=>
+      `<div class="detail-card"><div class="dc-label">${l}</div><div class="dc-value${!v?' empty':''}">${v||'Not set'}</div></div>`
+    ).join('')}</div>`;
+    if (c.comp_notes) compHTML += `<div style="margin-top:12px;background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius-sm);padding:12px;font-size:13px;color:var(--text2);white-space:pre-wrap;">${esc(c.comp_notes)}</div>`;
+    document.getElementById('ov-competency-details').innerHTML = compHTML;
+  } else {
+    document.getElementById('ov-competency-section').style.display = 'none';
+  }
+
+  // Next date
+  const nextDate = getNextEventDate(c);
+  const nextEl = document.getElementById('ov-next-date');
+  if (nextDate) {
+    const evt = (c.events||[]).filter(e=>e.date>=today()).sort((a,b)=>a.date.localeCompare(b.date))[0];
+    nextEl.innerHTML = `<span style="color:var(--text);font-weight:600;">${fmtDate(nextDate)}</span> &nbsp;<span style="color:var(--text2)">${evt.type||''} — ${evt.description||''}</span>`;
+  } else {
+    nextEl.textContent = 'No upcoming dates scheduled';
+  }
+}
+
+function renderCalendar() {
+  const c = getCurrentCase(); if (!c) return;
+  const events = [...(c.events||[])].sort((a,b)=>a.date.localeCompare(b.date));
+  const el = document.getElementById('events-list');
+  if (!events.length) { el.innerHTML = `<div style="color:var(--text3);font-size:13px;padding:16px 0;">No events yet. Add a court date or motion deadline.</div>`; return; }
+  el.innerHTML = events.map((e,i) => {
+    const past = e.date < today();
+    return `<div class="event-item" style="${past?'opacity:0.55':''}">
+      <div class="event-date">${fmtDate(e.date)}</div>
+      <div class="event-type" style="color:var(--teal)">${e.type||'Event'}</div>
+      <div class="event-desc">${e.description||''}</div>
+      ${e.time ? `<div style="font-size:12px;color:var(--text3);white-space:nowrap;">${e.time}</div>` : ''}
+      ${e.location ? `<div style="font-size:12px;color:var(--text3);white-space:nowrap;">${e.location}</div>` : ''}
+      <div class="event-actions">
+        ${!past ? `<button class="btn-icon" title="Sync to Google Calendar" onclick="syncEventToGCal('${e.id}')">🗓</button>` : ''}
+        <button class="btn-icon" title="Edit" onclick="openEditEventModal('${e.id}')">✏</button>
+        <button class="btn-icon" onclick="deleteEvent('${e.id}')">✕</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function renderPleas() {
+  const c = getCurrentCase(); if (!c) return;
+  const offers = c.plea_offers||[];
+  const el = document.getElementById('offers-list');
+  if (!offers.length) { el.innerHTML = `<div style="color:var(--text3);font-size:13px;padding:16px 0;">No plea offers recorded.</div>`; return; }
+  el.innerHTML = offers.map((o,i) => `
+    <div class="offer-item">
+      <div class="offer-header">
+        <div style="font-size:14px;font-weight:700;">${o.offer_type||'Plea Offer'} — ${fmtDate(o.date)}</div>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <span class="offer-status offer-${o.status||'open'}">${(o.status||'open').charAt(0).toUpperCase()+(o.status||'open').slice(1)}</span>
+          <button class="btn-icon" title="Edit" onclick="openEditOfferModal(${i})">✏</button>
+          <button class="btn-icon" onclick="deleteOffer(${i})">✕</button>
+        </div>
+      </div>
+      ${o.charge ? `<div class="offer-detail">Charge: <span>${o.charge}</span></div>` : ''}
+      ${o.sentence ? `<div class="offer-detail">Sentence: <span>${o.sentence}</span></div>` : ''}
+      ${o.expiry ? `<div class="offer-detail">Offer Expires: <span>${fmtDate(o.expiry)}</span></div>` : ''}
+      ${o.prosecutor ? `<div class="offer-detail">Offered by: <span>${o.prosecutor}</span></div>` : ''}
+      ${o.notes ? `<div class="offer-notes">${o.notes}</div>` : ''}
+    </div>`).join('');
+}
+
+function renderApplications() {
+  const c = getCurrentCase(); if (!c) return;
+  const apps = c.applications||[];
+  const el = document.getElementById('apps-list');
+  if (!apps.length) { el.innerHTML = `<div style="color:var(--text3);font-size:13px;padding:16px 0;">No applications recorded. Track PTI, diversion programs, statutory waivers, etc.</div>`; return; }
+  el.innerHTML = apps.map((a,i) => `
+    <div class="app-item">
+      <div class="app-info">
+        <div class="app-name">${a.program_name||'Application'}</div>
+        <div class="app-status">Status: <span style="color:var(--text)">${a.status||'—'}</span></div>
+        ${a.applied_date ? `<div class="app-date">Applied: ${fmtDate(a.applied_date)}</div>` : ''}
+        ${a.decision_date ? `<div class="app-date">Decision expected: ${fmtDate(a.decision_date)}</div>` : ''}
+        ${a.notes ? `<div style="font-size:12px;color:var(--text2);margin-top:6px;">${a.notes}</div>` : ''}
+      </div>
+      <div style="display:flex;gap:6px;">
+        <button class="btn-icon" title="Edit" onclick="openEditAppModal(${i})">✏</button>
+        <button class="btn-icon" onclick="deleteApplication(${i})">✕</button>
+      </div>
+    </div>`).join('');
+}
+
+function renderDocuments() {
+  const c = getCurrentCase(); if (!c) return;
+  const docs = c.documents||[];
+  const el = document.getElementById('docs-list');
+  if (!docs.length) { el.innerHTML = `<div style="color:var(--text3);font-size:13px;padding:16px 0;">No document references. Add file paths to discovery, motions, etc.</div>`; return; }
+  el.innerHTML = docs.map((d,i) => `
+    <div class="doc-item">
+      <div class="doc-icon">${docIcon(d.type)}</div>
+      <div>
+        <div class="doc-name">${d.name||'Document'}</div>
+        ${d.path ? `<div class="doc-meta" style="color:var(--teal);font-size:11px;">📁 ${d.path}</div>` : ''}
+        <div class="doc-meta">${d.type||''} · Added ${fmtDate(d.added_date)}</div>
+        ${d.notes ? `<div class="doc-meta" style="color:var(--text2)">${d.notes}</div>` : ''}
+      </div>
+      <button class="btn-icon" style="margin-left:auto;" onclick="deleteDoc(${i})">✕</button>
+    </div>`).join('');
+}
+
+function docIcon(type) {
+  const m = { discovery:'🗂', motion:'📄', brief:'📑', order:'⚖', transcript:'📝', photo:'🖼', video:'🎥', audio:'🎵', other:'📎' };
+  return m[type]||'📎';
+}
+
+function renderNotes() {
+  const c = getCurrentCase(); if (!c) return;
+  const notes = [...(c.notes||[])].reverse();
+  const el = document.getElementById('notes-list');
+  if (!notes.length) { el.innerHTML = `<div style="color:var(--text3);font-size:13px;padding:16px 0;">No notes yet.</div>`; return; }
+  el.innerHTML = notes.map((n,i) => `
+    <div class="note-item">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;">
+        <div class="note-meta">${fmtDate(n.date)} ${n.time||''} · ${n.category||'Note'}</div>
+        <button class="btn-icon" onclick="deleteNote('${n.id}')">✕</button>
+      </div>
+      <div class="note-body">${n.body||''}</div>
+    </div>`).join('');
+}
+
+// ═══════════════════════════════════════════════════════
+// TAB SWITCHING
+// ═══════════════════════════════════════════════════════
+function switchTab(tab, btnEl) {
+  currentTab = tab;
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+  const activeTab = document.querySelector(`.tab[onclick*="${tab}"]`);
+  if (activeTab) activeTab.classList.add('active');
+  const pane = document.getElementById('tab-'+tab);
+  if (pane) pane.classList.add('active');
+  if (tab==='overview') renderOverview();
+  else if (tab==='calendar') renderCalendar();
+  else if (tab==='plea') renderPleas();
+  else if (tab==='applications') renderApplications();
+  else if (tab==='documents') renderDocuments();
+  else if (tab==='notes') renderNotes();
+  else if (tab==='todos') renderTodos();
+}
+
+// ═══════════════════════════════════════════════════════
+// MODALS
+// ═══════════════════════════════════════════════════════
+function showModal(html) {
+  const overlay = document.createElement('div');
+  overlay.className = 'modal-overlay';
+  overlay.id = 'active-modal';
+  overlay.innerHTML = `<div class="modal">${html}</div>`;
+  overlay.addEventListener('click', e => { if(e.target===overlay) closeModal(); });
+  document.getElementById('modal-container').appendChild(overlay);
+}
+function closeModal() {
+  const m = document.getElementById('active-modal');
+  if (m) m.remove();
+}
+
+// ─── NEW / EDIT CASE ───
+function caseFormHTML(c) {
+  c = c||{};
+  return `
+  <div class="form-grid">
+    <div class="form-group form-full"><label>Client Full Name *</label><input id="f-name" value="${esc(c.client_name||'')}" placeholder="Last, First"></div>
+    <div class="form-group"><label>Date of Birth</label><input id="f-dob" type="date" value="${c.client_dob||''}"></div>
+    <div class="form-group"><label>Phone</label><input id="f-phone" value="${esc(c.client_phone||'')}" placeholder="(xxx) xxx-xxxx"></div>
+    <div class="form-group"><label>Email</label><input id="f-email" value="${esc(c.client_email||'')}" placeholder="client@email.com"></div>
+    <div class="form-group form-full"><label>Address</label><input id="f-address" value="${esc(c.client_address||'')}" placeholder="Street, City, State, ZIP"></div>
+    <div class="form-group"><label>SBI / State ID Number</label><input id="f-sbi" value="${esc(c.sbi_number||'')}"></div>
+    <div class="form-group"><label>Booking Number</label><input id="f-booking" value="${esc(c.booking_number||'')}"></div>
+  </div>
+  <div style="margin:16px 0;border-top:1px solid var(--border);"></div>
+  <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;color:var(--text3);margin-bottom:10px;">Emergency Contacts</div>
+  <div class="form-group form-full" style="margin-bottom:4px;">
+    <label>Emergency Contacts (one per line: Name | Relationship | Phone | Notes)</label>
+    <textarea id="f-emergency" rows="3" placeholder="Maria Smith | Mother | (908) 555-1234 | speaks to client daily&#10;John Smith | Brother | (908) 555-5678 | has power of attorney">${(c.emergency_contacts||[]).map(ec=>[ec.name,ec.relationship,ec.phone,ec.notes].filter(Boolean).join(' | ')).join('\n')}</textarea>
+  </div>
+  <div style="margin:20px 0;border-top:1px solid var(--border);"></div>
+  <div class="form-grid">
+    <div class="form-group"><label>Docket Number</label><input id="f-docket" value="${esc(c.docket_number||'')}"></div>
+    <div class="form-group"><label>Indictment Number</label><input id="f-indictment" value="${esc(c.indictment_number||'')}"></div>
+    <div class="form-group form-full"><label>Charge(s)</label><input id="f-charge" value="${esc(c.charge||'')}" placeholder="e.g. N.J.S.A. 2C:11-3"></div>
+    <div class="form-group"><label>Court</label><input id="f-court" value="Superior Court, Union County" readonly style="color:var(--text3);cursor:default;"></div>
+    <div class="form-group"><label>Judge</label><input id="f-judge" value="${esc(c.judge||'')}"></div>
+    <div class="form-group"><label>Prosecutor / ADA</label><input id="f-prosecutor" value="${esc(c.prosecutor||'')}"></div>
+    <div class="form-group"><label>Date of Arrest</label><input id="f-arrest" type="date" value="${c.arrest_date||''}"></div>
+    <div class="form-group"><label>Date of Indictment</label><input id="f-ind-date" type="date" value="${c.indictment_date||''}"></div>
+    <div class="form-group"><label>Case Stage</label>
+      <select id="f-stage">
+        ${['','pre_indictment','pending_grand_jury','indicted','arraigned','pretrial','trial','pending_sentencing','sentenced','appeal','closed'].map(s=>
+          `<option value="${s}"${c.stage===s?' selected':''}>${s?stageText(s):'Select...'}</option>`).join('')}
+      </select>
+    </div>
+    <div class="form-group"><label>Facility (if detained)</label><input id="f-facility" value="${esc(c.facility||'')}" placeholder="Jail / detention center"></div>
+  </div>
+  <div style="margin:16px 0;border-top:1px solid var(--border);"></div>
+  <div style="display:flex;gap:24px;flex-wrap:wrap;margin-bottom:16px;">
+    <label class="toggle-row">
+      <span class="toggle"><input id="f-detained" type="checkbox"${c.detained?' checked':''}><span class="toggle-slider"></span></span>
+      <span class="toggle-label">Detained / In Custody</span>
+    </label>
+    <label class="toggle-row">
+      <span class="toggle"><input id="f-imm" type="checkbox"${c.immigration_issues?' checked':''}><span class="toggle-slider"></span></span>
+      <span class="toggle-label">Immigration Issues</span>
+    </label>
+    <label class="toggle-row">
+      <span class="toggle"><input id="f-competency" type="checkbox"${c.competency_issue?' checked':''}><span class="toggle-slider"></span></span>
+      <span class="toggle-label">Competency Challenge</span>
+    </label>
+  </div>
+  <div id="f-imm-block" style="${c.immigration_issues?'display:block':'display:none'};margin-bottom:16px;background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius-sm);padding:14px;">
+    <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;color:var(--text3);margin-bottom:12px;">Immigration Details</div>
+    <div class="form-grid">
+      <div class="form-group"><label>Immigration Status</label>
+        <input id="f-imm-status" list="imm-status-list" value="${esc(c.imm_status||'')}" placeholder="e.g. Undocumented, LPR, Visa holder">
+        <datalist id="imm-status-list">
+          <option value="Undocumented"><option value="Lawful Permanent Resident (LPR)">
+          <option value="DACA Recipient"><option value="Visa Holder"><option value="Asylum Seeker">
+          <option value="TPS Holder"><option value="U.S. Citizen"><option value="Unknown">
+        </datalist>
+      </div>
+      <div class="form-group"><label>Country of Origin</label><input id="f-imm-country" value="${esc(c.imm_country||'')}"></div>
+      <div class="form-group"><label>ICE Detained?</label>
+        <select id="f-imm-ice">
+          <option value="" ${!c.imm_ice_detained&&c.imm_ice_detained!==false?'selected':''}>Unknown</option>
+          <option value="yes" ${c.imm_ice_detained===true?'selected':''}>Yes</option>
+          <option value="no" ${c.imm_ice_detained===false?'selected':''}>No</option>
+        </select>
+      </div>
+      <div class="form-group"><label>ICE Detention Facility</label><input id="f-imm-ice-facility" value="${esc(c.imm_ice_facility||'')}"></div>
+      <div class="form-group"><label>Deported / Removed?</label>
+        <select id="f-imm-deported">
+          <option value="" ${!c.imm_deported&&c.imm_deported!==false?'selected':''}>Unknown / N/A</option>
+          <option value="yes" ${c.imm_deported===true?'selected':''}>Yes</option>
+          <option value="no" ${c.imm_deported===false?'selected':''}>No</option>
+        </select>
+      </div>
+      <div class="form-group"><label>Immigration Attorney</label><input id="f-imm-attorney" value="${esc(c.imm_attorney||'')}"></div>
+      <div class="form-group form-full"><label>Immigration Notes / Details</label>
+        <textarea id="f-imm-notes" style="min-height:70px;" placeholder="Describe the immigration issue, potential consequences of conviction, any pending immigration proceedings...">${esc(c.imm_notes||'')}</textarea>
+      </div>
+    </div>
+  </div>
+  <div id="f-comp-block" style="${c.competency_issue?'display:block':'display:none'};margin-bottom:16px;background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius-sm);padding:14px;">
+    <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;color:var(--text3);margin-bottom:12px;">Competency Details</div>
+    <div class="form-grid">
+      <div class="form-group"><label>Evaluation Status</label>
+        <select id="f-comp-eval-status">
+          ${['','Not yet ordered','Ordered — pending','Evaluation scheduled','Evaluation completed','Awaiting report','Report received'].map(s=>
+            `<option value="${s}"${(c.comp_eval_status||'')=== s?' selected':''}>${s||'Select...'}</option>`).join('')}
+        </select>
+      </div>
+      <div class="form-group"><label>Date of Evaluation</label><input id="f-comp-eval-date" type="date" value="${c.comp_eval_date||''}"></div>
+      <div class="form-group"><label>Evaluator / Expert</label><input id="f-comp-evaluator" value="${esc(c.comp_evaluator||'')}" placeholder="Name of evaluating expert"></div>
+      <div class="form-group"><label>Determination</label>
+        <select id="f-comp-determination">
+          ${['','Pending','Competent to stand trial','Not competent — restoration ordered','Not competent — charges dismissed','Incompetent — committed'].map(s=>
+            `<option value="${s}"${(c.comp_determination||'')=== s?' selected':''}>${s||'Select...'}</option>`).join('')}
+        </select>
+      </div>
+      <div class="form-group"><label>Next Evaluation Date</label><input id="f-comp-next-eval" type="date" value="${c.comp_next_eval_date||''}"></div>
+      <div class="form-group"><label>Facility (if committed)</label><input id="f-comp-facility" value="${esc(c.comp_facility||'')}" placeholder="e.g. Ann Klein Forensic Center"></div>
+      <div class="form-group form-full"><label>Competency Notes</label>
+        <textarea id="f-comp-notes" style="min-height:70px;" placeholder="Observations, history, basis for challenge...">${esc(c.comp_notes||'')}</textarea>
+      </div>
+    </div>
+  </div>
+  <div class="form-group form-full" style="margin-bottom:16px;">
+    <label>Co-Defendants (one per line: Name | Attorney | Notes)</label>
+    <textarea id="f-codef" placeholder="Jane Doe | John Smith, Esq. | cooperating&#10;Bob Jones | Public Defender | unrelated charges">${(c.co_defendants||[]).map(d=>[d.name,d.attorney,d.notes].filter(Boolean).join(' | ')).join('\n')}</textarea>
+  </div>
+  <div class="form-group form-full">
+    <label>General Case Notes</label>
+    <textarea id="f-general-notes" style="min-height:60px;">${esc(c.general_notes||'')}</textarea>
+  </div>`;
+}
+
+function openNewCaseModal() {
+  showModal(`<h2>New Case</h2>${caseFormHTML()}
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closeModal()">Cancel</button>
+      <button class="btn-primary" onclick="saveNewCase()">Create Case</button>
+    </div>`);
+  setTimeout(setupCaseFormToggles, 0);
+}
+
+function openEditCaseModal() {
+  const c = getCurrentCase(); if (!c) return;
+  showModal(`<h2>Edit Case — ${c.client_name||'Unnamed'}</h2>${caseFormHTML(c)}
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closeModal()">Cancel</button>
+      <button class="btn-primary" onclick="saveEditCase('${c.id}')">Save Changes</button>
+    </div>`);
+  setTimeout(setupCaseFormToggles, 0);
+}
+
+function setupCaseFormToggles() {
+  const immChk = document.getElementById('f-imm');
+  const compChk = document.getElementById('f-competency');
+  if (immChk) immChk.addEventListener('change', () => {
+    document.getElementById('f-imm-block').style.display = immChk.checked ? 'block' : 'none';
+  });
+  if (compChk) compChk.addEventListener('change', () => {
+    document.getElementById('f-comp-block').style.display = compChk.checked ? 'block' : 'none';
+  });
+}
+
+function readCaseForm() {
+  const codefRaw = (document.getElementById('f-codef').value||'').trim();
+  const co_defendants = codefRaw ? codefRaw.split('\n').filter(Boolean).map(line => {
+    const parts = line.split('|').map(s=>s.trim());
+    return { name:parts[0]||'', attorney:parts[1]||'', notes:parts[2]||'' };
+  }) : [];
+  const emergencyRaw = (document.getElementById('f-emergency').value||'').trim();
+  const emergency_contacts = emergencyRaw ? emergencyRaw.split('\n').filter(Boolean).map(line => {
+    const parts = line.split('|').map(s=>s.trim());
+    return { name:parts[0]||'', relationship:parts[1]||'', phone:parts[2]||'', notes:parts[3]||'' };
+  }) : [];
+  return {
+    client_name: document.getElementById('f-name').value.trim(),
+    client_dob: document.getElementById('f-dob').value,
+    client_phone: document.getElementById('f-phone').value.trim(),
+    client_email: document.getElementById('f-email').value.trim(),
+    client_address: document.getElementById('f-address').value.trim(),
+    sbi_number: document.getElementById('f-sbi').value.trim(),
+    booking_number: document.getElementById('f-booking').value.trim(),
+    docket_number: document.getElementById('f-docket').value.trim(),
+    indictment_number: document.getElementById('f-indictment').value.trim(),
+    charge: document.getElementById('f-charge').value.trim(),
+    court: 'Superior Court, Union County',
+    judge: document.getElementById('f-judge').value.trim(),
+    prosecutor: document.getElementById('f-prosecutor').value.trim(),
+    arrest_date: document.getElementById('f-arrest').value,
+    indictment_date: document.getElementById('f-ind-date').value,
+    stage: document.getElementById('f-stage').value,
+    facility: document.getElementById('f-facility').value.trim(),
+    detained: document.getElementById('f-detained').checked,
+    immigration_issues: document.getElementById('f-imm').checked,
+    imm_status: (document.getElementById('f-imm-status')||{}).value||'',
+    imm_country: (document.getElementById('f-imm-country')||{}).value||'',
+    imm_ice_detained: (()=>{ const v=(document.getElementById('f-imm-ice')||{}).value; return v==='yes'?true:v==='no'?false:null; })(),
+    imm_ice_facility: (document.getElementById('f-imm-ice-facility')||{}).value||'',
+    imm_deported: (()=>{ const v=(document.getElementById('f-imm-deported')||{}).value; return v==='yes'?true:v==='no'?false:null; })(),
+    imm_attorney: (document.getElementById('f-imm-attorney')||{}).value||'',
+    imm_notes: (document.getElementById('f-imm-notes')||{}).value||'',
+    competency_issue: document.getElementById('f-competency').checked,
+    comp_eval_status: (document.getElementById('f-comp-eval-status')||{}).value||'',
+    comp_eval_date: (document.getElementById('f-comp-eval-date')||{}).value||'',
+    comp_evaluator: (document.getElementById('f-comp-evaluator')||{}).value||'',
+    comp_determination: (document.getElementById('f-comp-determination')||{}).value||'',
+    comp_next_eval_date: (document.getElementById('f-comp-next-eval')||{}).value||'',
+    comp_facility: (document.getElementById('f-comp-facility')||{}).value||'',
+    comp_notes: (document.getElementById('f-comp-notes')||{}).value||'',
+    co_defendants,
+    emergency_contacts,
+    general_notes: document.getElementById('f-general-notes').value.trim(),
+  };
+}
+
+function saveNewCase() {
+  const data = readCaseForm();
+  if (!data.client_name) { alert('Client name is required.'); return; }
+  const c = { id: genId(), created: today(), events:[], plea_offers:[], applications:[], documents:[], notes:[], ...data };
+  state.cases.push(c);
+  saveState(); closeModal(); renderSidebar(); renderStatBar(); selectCase(c.id);
+}
+
+function saveEditCase(id) {
+  const data = readCaseForm();
+  if (!data.client_name) { alert('Client name is required.'); return; }
+  const idx = state.cases.findIndex(c=>c.id===id);
+  if (idx<0) return;
+  state.cases[idx] = { ...state.cases[idx], ...data };
+  saveState(); closeModal(); renderSidebar(); renderStatBar(); renderCaseView(); switchTab(currentTab);
+}
+
+function deleteCurrentCase() {
+  const c = getCurrentCase(); if (!c) return;
+  if (!confirm(`Delete case for ${c.client_name}? This cannot be undone.`)) return;
+  state.cases = state.cases.filter(x=>x.id!==currentCaseId);
+  currentCaseId = null;
+  saveState(); renderSidebar(); renderStatBar();
+  document.getElementById('case-view').style.display = 'none';
+  document.getElementById('empty-state').style.display = 'flex';
+}
+
+function toggleBenchWarrant() {
+  const c = getCurrentCase(); if (!c) return;
+  if (c.bench_warrant) {
+    // Return to active roll
+    if (!confirm(`Return ${c.client_name} to the active case roll? This will clear the bench warrant status.`)) return;
+    c.bench_warrant = false;
+    c.bw_date = null;
+    c.bw_notes = null;
+  } else {
+    // Issue bench warrant — prompt for date and notes
+    showModal(`<h2>🚨 Issue Bench Warrant</h2>
+      <p style="font-size:13px;color:var(--text2);margin-bottom:16px;line-height:1.6;">This will move <strong>${esc(c.client_name)}</strong> out of the active case roll and into the bench warrant roll. The case will remain accessible and can be returned to active status when the client is arrested or appears.</p>
+      <div class="form-grid">
+        <div class="form-group"><label>Date Warrant Issued *</label><input id="bw-date" type="date" value="${today()}"></div>
+        <div class="form-group form-full"><label>Notes (optional)</label><textarea id="bw-notes" placeholder="e.g. Failed to appear for status conference on ${today()}. Warrant issued by Judge..."></textarea></div>
+      </div>
+      <div class="modal-actions">
+        <button class="btn-cancel" onclick="closeModal()">Cancel</button>
+        <button class="btn-primary" style="background:var(--red);" onclick="confirmBenchWarrant()">Issue Bench Warrant</button>
+      </div>`);
+    return;
+  }
+  saveState(); renderSidebar(); renderStatBar(); renderCaseView();
+}
+
+function confirmBenchWarrant() {
+  const bwDate = document.getElementById('bw-date').value;
+  if (!bwDate) { alert('Date is required.'); return; }
+  const c = getCurrentCase(); if (!c) return;
+  c.bench_warrant = true;
+  c.bw_date = bwDate;
+  c.bw_notes = document.getElementById('bw-notes').value.trim();
+  // Auto-add a note to the case log
+  if (!c.notes) c.notes = [];
+  c.notes.push({
+    id: genId(),
+    date: bwDate,
+    time: new Date().toTimeString().slice(0,5),
+    category: 'Court',
+    body: `Bench warrant issued.${c.bw_notes ? '\n'+c.bw_notes : ''}`,
+  });
+  saveState(); closeModal(); renderSidebar(); renderStatBar(); renderCaseView();
+}
+
+// ─── CLOSE CASE ───
+function toggleCaseClosed() {
+  const c = getCurrentCase(); if (!c) return;
+  if (c.case_closed) {
+    if (!confirm(`Reopen case for ${c.client_name} and return to active roll?`)) return;
+    c.case_closed = false;
+    c.closed_date = null;
+    c.closed_notes = null;
+    saveState(); renderSidebar(); renderStatBar(); renderCaseView();
+  } else {
+    showModal(`<h2>✓ Close Case</h2>
+      <p style="font-size:13px;color:var(--text2);margin-bottom:16px;line-height:1.6;">This will move <strong>${esc(c.client_name)}</strong> off the active case roll into the closed cases archive. The full case file remains accessible.</p>
+      <div class="form-grid">
+        <div class="form-group"><label>Date Closed *</label><input id="cl-date" type="date" value="${today()}"></div>
+        <div class="form-group"><label>Disposition</label>
+          <select id="cl-disposition">
+            <option value="">Select...</option>
+            <option>Plea — Guilty</option>
+            <option>Plea — No Contest</option>
+            <option>Dismissed</option>
+            <option>Acquitted at Trial</option>
+            <option>Convicted at Trial</option>
+            <option>Sentence Served</option>
+            <option>Transferred</option>
+            <option>Diversion Completed</option>
+            <option>Other</option>
+          </select>
+        </div>
+        <div class="form-group form-full"><label>Notes</label><textarea id="cl-notes" placeholder="Final disposition details, sentence, conditions..."></textarea></div>
+      </div>
+      <div class="modal-actions">
+        <button class="btn-cancel" onclick="closeModal()">Cancel</button>
+        <button class="btn-primary" onclick="confirmCloseCase()">Close Case</button>
+      </div>`);
+  }
+}
+
+function confirmCloseCase() {
+  const clDate = document.getElementById('cl-date').value;
+  if (!clDate) { alert('Date is required.'); return; }
+  const c = getCurrentCase(); if (!c) return;
+  c.case_closed = true;
+  c.closed_date = clDate;
+  c.closed_disposition = document.getElementById('cl-disposition').value;
+  c.closed_notes = document.getElementById('cl-notes').value.trim();
+  c.stage = 'closed';
+  if (!c.notes) c.notes = [];
+  c.notes.push({
+    id: genId(),
+    date: clDate,
+    time: new Date().toTimeString().slice(0,5),
+    category: 'Court',
+    body: `Case closed.${c.closed_disposition ? ' Disposition: '+c.closed_disposition+'.' : ''}${c.closed_notes ? '\n'+c.closed_notes : ''}`,
+  });
+  saveState(); closeModal(); renderSidebar(); renderStatBar(); renderCaseView();
+}
+
+// ─── DOWNGRADE CASE ───
+function toggleCaseDowngraded() {
+  const c = getCurrentCase(); if (!c) return;
+  if (c.case_downgraded) {
+    if (!confirm(`Undo downgrade for ${c.client_name} and return to active roll?`)) return;
+    c.case_downgraded = false;
+    c.downgraded_date = null;
+    c.downgraded_notes = null;
+    saveState(); renderSidebar(); renderStatBar(); renderCaseView();
+  } else {
+    showModal(`<h2>⬇ Downgrade Case</h2>
+      <p style="font-size:13px;color:var(--text2);margin-bottom:16px;line-height:1.6;">This will move <strong>${esc(c.client_name)}</strong> off the active case roll into the downgraded cases archive. The full case file remains accessible.</p>
+      <div class="form-grid">
+        <div class="form-group"><label>Date Downgraded *</label><input id="dg-date" type="date" value="${today()}"></div>
+        <div class="form-group"><label>Downgraded To</label><input id="dg-to" placeholder="e.g. Municipal Court, Disorderly Persons"></div>
+        <div class="form-group form-full"><label>Notes</label><textarea id="dg-notes" placeholder="e.g. Charge reduced from indictable to DP offense, transferred to municipal court..."></textarea></div>
+      </div>
+      <div class="modal-actions">
+        <button class="btn-cancel" onclick="closeModal()">Cancel</button>
+        <button class="btn-primary" style="background:var(--teal);border-color:var(--teal);" onclick="confirmDowngrade()">Downgrade Case</button>
+      </div>`);
+  }
+}
+
+function confirmDowngrade() {
+  const dgDate = document.getElementById('dg-date').value;
+  if (!dgDate) { alert('Date is required.'); return; }
+  const c = getCurrentCase(); if (!c) return;
+  c.case_downgraded = true;
+  c.downgraded_date = dgDate;
+  c.downgraded_to = document.getElementById('dg-to').value.trim();
+  c.downgraded_notes = document.getElementById('dg-notes').value.trim();
+  if (!c.notes) c.notes = [];
+  c.notes.push({
+    id: genId(),
+    date: dgDate,
+    time: new Date().toTimeString().slice(0,5),
+    category: 'Court',
+    body: `Case downgraded.${c.downgraded_to ? ' Downgraded to: '+c.downgraded_to+'.' : ''}${c.downgraded_notes ? '\n'+c.downgraded_notes : ''}`,
+  });
+  saveState(); closeModal(); renderSidebar(); renderStatBar(); renderCaseView();
+}
+
+function toggleCaseClosed() {
+  const c = getCurrentCase(); if (!c) return;
+  if (c.case_closed) {
+    if (!confirm(`Reopen case for ${c.client_name} and return to active roll?`)) return;
+    c.case_closed = false;
+    c.closed_date = null;
+    c.closed_notes = null;
+  } else {
+    showModal(`<h2>✓ Close Case</h2>
+      <p style="font-size:13px;color:var(--text2);margin-bottom:16px;line-height:1.6;">This will move <strong>${esc(c.client_name)}</strong> off the active case roll into the Closed Cases archive. The case stays fully accessible and can be reopened at any time.</p>
+      <div class="form-grid">
+        <div class="form-group"><label>Date Closed *</label><input id="cl-date" type="date" value="${today()}"></div>
+        <div class="form-group"><label>Resolution</label>
+          <select id="cl-resolution">
+            <option value="">Select...</option>
+            <option>Dismissed</option><option>Acquitted</option><option>Plea — Guilty</option>
+            <option>Plea — No Contest</option><option>Sentenced</option><option>Diverted / PTI Completed</option>
+            <option>Transferred</option><option>Other</option>
+          </select>
+        </div>
+        <div class="form-group form-full"><label>Notes (optional)</label>
+          <textarea id="cl-notes" placeholder="Outcome, sentence imposed, any relevant details..."></textarea>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button class="btn-cancel" onclick="closeModal()">Cancel</button>
+        <button class="btn-primary" onclick="confirmCaseClosed()">Close Case</button>
+      </div>`);
+    return;
+  }
+  saveState(); renderSidebar(); renderStatBar(); renderCaseView();
+}
+
+function confirmCaseClosed() {
+  const clDate = document.getElementById('cl-date').value;
+  if (!clDate) { alert('Date is required.'); return; }
+  const c = getCurrentCase(); if (!c) return;
+  c.case_closed = true;
+  c.closed_date = clDate;
+  c.closed_resolution = document.getElementById('cl-resolution').value;
+  c.closed_notes = document.getElementById('cl-notes').value.trim();
+  c.bench_warrant = false; c.bw_date = null;
+  c.case_downgraded = false; c.downgraded_date = null;
+  if (!c.notes) c.notes = [];
+  c.notes.push({
+    id: genId(), date: clDate, time: new Date().toTimeString().slice(0,5),
+    category: 'General Note',
+    body: `Case closed.${c.closed_resolution ? ' Resolution: '+c.closed_resolution+'.' : ''}${c.closed_notes ? '\n'+c.closed_notes : ''}`,
+  });
+  saveState(); closeModal(); renderSidebar(); renderStatBar(); renderCaseView();
+}
+
+function toggleCaseDowngraded() {
+  const c = getCurrentCase(); if (!c) return;
+  if (c.case_downgraded) {
+    if (!confirm(`Reactivate case for ${c.client_name} and return to active roll?`)) return;
+    c.case_downgraded = false;
+    c.downgraded_date = null;
+    c.downgraded_notes = null;
+  } else {
+    showModal(`<h2>⬇ Downgrade Case</h2>
+      <p style="font-size:13px;color:var(--text2);margin-bottom:16px;line-height:1.6;">This will move <strong>${esc(c.client_name)}</strong> off the active case roll into the Downgraded Cases archive. Use this when a charge is reduced or a case is resolved at a lower level. The case stays fully accessible and can be reactivated at any time.</p>
+      <div class="form-grid">
+        <div class="form-group"><label>Date Downgraded *</label><input id="dg-date" type="date" value="${today()}"></div>
+        <div class="form-group"><label>Downgraded To</label>
+          <select id="dg-to">
+            <option value="">Select...</option>
+            <option>Municipal Court</option><option>Complaint Downgraded</option>
+            <option>Disorderly Persons</option><option>Conditional Dismissal</option>
+            <option>Complaint Remanded</option><option>Other</option>
+          </select>
+        </div>
+        <div class="form-group form-full"><label>Notes (optional)</label>
+          <textarea id="dg-notes" placeholder="Details of downgrade, new charge, new court, etc..."></textarea>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button class="btn-cancel" onclick="closeModal()">Cancel</button>
+        <button class="btn-primary" onclick="confirmCaseDowngraded()">Downgrade Case</button>
+      </div>`);
+    return;
+  }
+  saveState(); renderSidebar(); renderStatBar(); renderCaseView();
+}
+
+function confirmCaseDowngraded() {
+  const dgDate = document.getElementById('dg-date').value;
+  if (!dgDate) { alert('Date is required.'); return; }
+  const c = getCurrentCase(); if (!c) return;
+  c.case_downgraded = true;
+  c.downgraded_date = dgDate;
+  c.downgraded_to = document.getElementById('dg-to').value;
+  c.downgraded_notes = document.getElementById('dg-notes').value.trim();
+  c.bench_warrant = false; c.bw_date = null;
+  c.case_closed = false; c.closed_date = null;
+  if (!c.notes) c.notes = [];
+  c.notes.push({
+    id: genId(), date: dgDate, time: new Date().toTimeString().slice(0,5),
+    category: 'General Note',
+    body: `Case downgraded.${c.downgraded_to ? ' To: '+c.downgraded_to+'.' : ''}${c.downgraded_notes ? '\n'+c.downgraded_notes : ''}`,
+  });
+  saveState(); closeModal(); renderSidebar(); renderStatBar(); renderCaseView();
+}
+function eventFormHTML(e) {
+  e = e||{};
+  const types = ['Client Meeting — In Person','Client Meeting — Phone','Client Meeting — Video Call','Client Meeting — Jail Visit','Status Conference','Bail Hearing','Arraignment','Pretrial Conference','PDC (Pretrial Disposition Conference)','Motion Hearing','Motion Deadline','Trial','Sentencing','Appeal Hearing','Plea Hearing','Grand Jury','Other'];
+  return `<div class="form-grid">
+    <div class="form-group"><label>Date *</label><input id="ev-date" type="date" value="${e.date||today()}"></div>
+    <div class="form-group"><label>Time</label><input id="ev-time" type="time" value="${e.time||''}"></div>
+    <div class="form-group"><label>Type *</label>
+      <select id="ev-type">${types.map(t=>`<option${e.type===t?' selected':''}>${t}</option>`).join('')}</select>
+    </div>
+    <div class="form-group"><label>Courtroom / Location</label><input id="ev-loc" value="${esc(e.location||'')}" placeholder="e.g. Courtroom 3B"></div>
+    <div class="form-group form-full"><label>Description / Notes</label><input id="ev-desc" value="${esc(e.description||'')}" placeholder="Brief description of the event"></div>
+  </div>`;
+}
+
+function openAddEventModal() {
+  showModal(`<h2>Add Court Date / Event</h2>${eventFormHTML()}
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closeModal()">Cancel</button>
+      <button class="btn-primary" onclick="saveEvent()">Add Event</button>
+    </div>`);
+}
+
+function openEditEventModal(id) {
+  const c = getCurrentCase(); if (!c) return;
+  const e = (c.events||[]).find(x=>x.id===id); if (!e) return;
+  showModal(`<h2>Edit Event</h2>${eventFormHTML(e)}
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closeModal()">Cancel</button>
+      <button class="btn-primary" onclick="saveEvent('${id}')">Save Changes</button>
+    </div>`);
+}
+
+function saveEvent(editId) {
+  const date = document.getElementById('ev-date').value;
+  if (!date) { alert('Date is required.'); return; }
+  const c = getCurrentCase(); if (!c) return;
+  if (!c.events) c.events = [];
+  const data = {
+    date, time: document.getElementById('ev-time').value,
+    type: document.getElementById('ev-type').value,
+    location: document.getElementById('ev-loc').value.trim(),
+    description: document.getElementById('ev-desc').value.trim(),
+  };
+  if (editId) {
+    const idx = c.events.findIndex(e=>e.id===editId);
+    if (idx>=0) c.events[idx] = { ...c.events[idx], ...data };
+  } else {
+    c.events.push({ id: genId(), ...data });
+  }
+  saveState(); closeModal(); renderCalendar(); renderSidebar();
+}
+
+function deleteEvent(id) {
+  const c = getCurrentCase(); if (!c) return;
+  c.events = (c.events||[]).filter(e=>e.id!==id);
+  saveState(); renderCalendar(); renderSidebar();
+}
+
+// ─── ADD / EDIT PLEA OFFER ───
+function offerFormHTML(o) {
+  o = o||{};
+  return `<div class="form-grid">
+    <div class="form-group"><label>Date of Offer *</label><input id="o-date" type="date" value="${o.date||today()}"></div>
+    <div class="form-group"><label>Status</label>
+      <select id="o-status">
+        <option value="open"${(o.status||'open')==='open'?' selected':''}>Open</option>
+        <option value="accepted"${o.status==='accepted'?' selected':''}>Accepted</option>
+        <option value="rejected"${o.status==='rejected'?' selected':''}>Rejected</option>
+        <option value="expired"${o.status==='expired'?' selected':''}>Expired</option>
+      </select>
+    </div>
+    <div class="form-group"><label>Offer Type</label><input id="o-type" value="${esc(o.offer_type||'Plea Offer')}" placeholder="e.g. Plea Offer, Amended Offer"></div>
+    <div class="form-group"><label>Expiry Date</label><input id="o-expiry" type="date" value="${o.expiry||''}"></div>
+    <div class="form-group form-full"><label>Plea Charge</label><input id="o-charge" value="${esc(o.charge||'')}" placeholder="Charge being pled to"></div>
+    <div class="form-group form-full"><label>Proposed Sentence</label><input id="o-sentence" value="${esc(o.sentence||'')}" placeholder="e.g. 3 years probation, 2 years state prison"></div>
+    <div class="form-group"><label>Offered By (ADA)</label><input id="o-prosecutor" value="${esc(o.prosecutor||'')}"></div>
+    <div class="form-group form-full"><label>Notes</label><textarea id="o-notes" placeholder="Conditions, context, client's response...">${esc(o.notes||'')}</textarea></div>
+  </div>`;
+}
+
+function openAddOfferModal() {
+  showModal(`<h2>Add Plea Offer</h2>${offerFormHTML()}
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closeModal()">Cancel</button>
+      <button class="btn-primary" onclick="saveOffer()">Save Offer</button>
+    </div>`);
+}
+
+function openEditOfferModal(i) {
+  const c = getCurrentCase(); if (!c) return;
+  const o = (c.plea_offers||[])[i]; if (!o) return;
+  showModal(`<h2>Edit Plea Offer</h2>${offerFormHTML(o)}
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closeModal()">Cancel</button>
+      <button class="btn-primary" onclick="saveOffer(${i})">Save Changes</button>
+    </div>`);
+}
+
+function saveOffer(editIdx) {
+  const c = getCurrentCase(); if (!c) return;
+  if (!c.plea_offers) c.plea_offers = [];
+  const data = {
+    date: document.getElementById('o-date').value,
+    status: document.getElementById('o-status').value,
+    offer_type: document.getElementById('o-type').value.trim(),
+    expiry: document.getElementById('o-expiry').value,
+    charge: document.getElementById('o-charge').value.trim(),
+    sentence: document.getElementById('o-sentence').value.trim(),
+    prosecutor: document.getElementById('o-prosecutor').value.trim(),
+    notes: document.getElementById('o-notes').value.trim(),
+  };
+  if (editIdx !== undefined) {
+    c.plea_offers[editIdx] = { ...c.plea_offers[editIdx], ...data };
+  } else {
+    c.plea_offers.push(data);
+  }
+  saveState(); closeModal(); renderPleas();
+}
+
+function deleteOffer(i) {
+  const c = getCurrentCase(); if (!c) return;
+  c.plea_offers.splice(i,1);
+  saveState(); renderPleas();
+}
+
+// ─── ADD / EDIT APPLICATION ───
+function appFormHTML(a) {
+  a = a||{};
+  const statuses = ['Considering','Applied','Pending Decision','Approved','Denied','Completed','Revoked','Awaiting Prosecutor Consent','Awaiting Statutory Waiver'];
+  return `<div class="form-grid">
+    <div class="form-group form-full"><label>Program Name *</label>
+      <input id="a-name" list="program-list" value="${esc(a.program_name||'')}" placeholder="e.g. Pretrial Intervention (PTI)">
+      <datalist id="program-list">
+        <option value="Pretrial Intervention (PTI)"><option value="Conditional Discharge">
+        <option value="Drug Court"><option value="Veterans Diversion Program">
+        <option value="Mental Health Diversion"><option value="Deferred Disposition">
+        <option value="Pre-Prosecution Diversion"><option value="Statutory Waiver">
+        <option value="Waiver of Indictment"><option value="Supervisory Treatment Program">
+        <option value="Other Diversion Program">
+      </datalist>
+    </div>
+    <div class="form-group"><label>Status</label>
+      <select id="a-status">${statuses.map(s=>`<option${a.status===s?' selected':''}>${s}</option>`).join('')}</select>
+    </div>
+    <div class="form-group"><label>Date Applied</label><input id="a-applied" type="date" value="${a.applied_date||''}"></div>
+    <div class="form-group"><label>Decision Expected By</label><input id="a-decision" type="date" value="${a.decision_date||''}"></div>
+    <div class="form-group form-full"><label>Notes</label><textarea id="a-notes" placeholder="Eligibility, conditions, prosecutor response...">${esc(a.notes||'')}</textarea></div>
+  </div>`;
+}
+
+function openAddAppModal() {
+  showModal(`<h2>Add Application / Program</h2>${appFormHTML()}
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closeModal()">Cancel</button>
+      <button class="btn-primary" onclick="saveApp()">Save Application</button>
+    </div>`);
+}
+
+function openEditAppModal(i) {
+  const c = getCurrentCase(); if (!c) return;
+  const a = (c.applications||[])[i]; if (!a) return;
+  showModal(`<h2>Edit Application</h2>${appFormHTML(a)}
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closeModal()">Cancel</button>
+      <button class="btn-primary" onclick="saveApp(${i})">Save Changes</button>
+    </div>`);
+}
+
+function saveApp(editIdx) {
+  const c = getCurrentCase(); if (!c) return;
+  if (!c.applications) c.applications = [];
+  const data = {
+    program_name: document.getElementById('a-name').value.trim(),
+    status: document.getElementById('a-status').value,
+    applied_date: document.getElementById('a-applied').value,
+    decision_date: document.getElementById('a-decision').value,
+    notes: document.getElementById('a-notes').value.trim(),
+  };
+  if (editIdx !== undefined) {
+    c.applications[editIdx] = { ...c.applications[editIdx], ...data };
+  } else {
+    c.applications.push(data);
+  }
+  saveState(); closeModal(); renderApplications();
+}
+
+function deleteApplication(i) {
+  const c = getCurrentCase(); if (!c) return;
+  c.applications.splice(i,1);
+  saveState(); renderApplications();
+}
+
+// ─── ADD DOCUMENT REF ───
+function openAddDocModal() {
+  showModal(`<h2>Add Document Reference</h2>
+    <div class="form-grid">
+      <div class="form-group form-full"><label>Document Name *</label><input id="d-name" placeholder="e.g. Police Report 01-15-24"></div>
+      <div class="form-group"><label>Type</label>
+        <select id="d-type">
+          <option value="discovery">Discovery</option><option value="motion">Motion</option>
+          <option value="brief">Brief</option><option value="order">Court Order</option>
+          <option value="transcript">Transcript</option><option value="photo">Photo/Image</option>
+          <option value="video">Video</option><option value="audio">Audio</option><option value="other">Other</option>
+        </select>
+      </div>
+      <div class="form-group form-full"><label>Local File Path (optional)</label><input id="d-path" placeholder="e.g. C:\Cases\Smith_John\Discovery\police_report.pdf"></div>
+      <div class="form-group form-full"><label>Notes</label><textarea id="d-notes" placeholder="Brief description of contents or relevance"></textarea></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closeModal()">Cancel</button>
+      <button class="btn-primary" onclick="saveDoc()">Add Reference</button>
+    </div>`);
+}
+
+function saveDoc() {
+  const c = getCurrentCase(); if (!c) return;
+  if (!c.documents) c.documents = [];
+  c.documents.push({
+    name: document.getElementById('d-name').value.trim(),
+    type: document.getElementById('d-type').value,
+    path: document.getElementById('d-path').value.trim(),
+    notes: document.getElementById('d-notes').value.trim(),
+    added_date: today(),
+  });
+  saveState(); closeModal(); renderDocuments();
+}
+
+function deleteDoc(i) {
+  const c = getCurrentCase(); if (!c) return;
+  c.documents.splice(i,1);
+  saveState(); renderDocuments();
+}
+
+// ─── ADD NOTE ───
+function openAddNoteModal() {
+  showModal(`<h2>Add Case Note</h2>
+    <div class="form-grid">
+      <div class="form-group"><label>Date</label><input id="n-date" type="date" value="${today()}"></div>
+      <div class="form-group"><label>Time</label><input id="n-time" type="time" value="${new Date().toTimeString().slice(0,5)}"></div>
+      <div class="form-group form-full"><label>Category</label>
+        <select id="n-cat">
+          <option>General Note</option><option>Client Communication</option><option>Court</option>
+          <option>Strategy</option><option>Investigation</option><option>Witness</option>
+          <option>Prosecution Contact</option><option>Bail / Detention</option><option>Sentencing</option>
+        </select>
+      </div>
+      <div class="form-group form-full"><label>Note *</label><textarea id="n-body" style="min-height:120px;" placeholder="Enter your note..."></textarea></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closeModal()">Cancel</button>
+      <button class="btn-primary" onclick="saveNote()">Save Note</button>
+    </div>`);
+}
+
+function saveNote() {
+  const body = document.getElementById('n-body').value.trim();
+  if (!body) { alert('Note body is required.'); return; }
+  const c = getCurrentCase(); if (!c) return;
+  if (!c.notes) c.notes = [];
+  c.notes.push({
+    id: genId(),
+    date: document.getElementById('n-date').value,
+    time: document.getElementById('n-time').value,
+    category: document.getElementById('n-cat').value,
+    body,
+  });
+  saveState(); closeModal(); renderNotes();
+}
+
+function deleteNote(id) {
+  const c = getCurrentCase(); if (!c) return;
+  c.notes = (c.notes||[]).filter(n=>n.id!==id);
+  saveState(); renderNotes();
+}
+
+// ═══════════════════════════════════════════════════════
+// TO DO
+// ═══════════════════════════════════════════════════════
+function renderTodos() {
+  const c = getCurrentCase(); if (!c) return;
+  const todos = c.todos || [];
+  const total = todos.length;
+  const done = todos.filter(t=>t.done).length;
+  const pct = total ? Math.round((done/total)*100) : 0;
+
+  document.getElementById('todo-progress-bar-fill').style.width = pct+'%';
+  document.getElementById('todo-stats').innerHTML = total
+    ? `<span class="todo-stat"><strong>${done}</strong> of <strong>${total}</strong> completed</span>
+       <span class="todo-stat" style="color:var(--red)"><strong>${todos.filter(t=>!t.done&&t.due_date&&t.due_date<today()).length}</strong> overdue</span>
+       <span class="todo-stat" style="color:var(--amber)"><strong>${todos.filter(t=>!t.done&&t.priority==='high').length}</strong> high priority open</span>`
+    : '';
+
+  const el = document.getElementById('todos-list');
+  if (!todos.length) {
+    el.innerHTML = `<div style="color:var(--text3);font-size:13px;padding:16px 0;">No tasks yet. Add action items to track what needs to be done for this case.</div>`;
+    return;
+  }
+
+  const open = todos.filter(t=>!t.done).sort((a,b)=>{
+    const po = {high:0,medium:1,low:2};
+    if ((po[a.priority]||1) !== (po[b.priority]||1)) return (po[a.priority]||1)-(po[b.priority]||1);
+    if (a.due_date && b.due_date) return a.due_date.localeCompare(b.due_date);
+    if (a.due_date) return -1; if (b.due_date) return 1;
+    return 0;
+  });
+  const completed = todos.filter(t=>t.done);
+
+  let html = '';
+  if (open.length) {
+    html += `<div class="todo-section-header"><span class="todo-section-label">Open — ${open.length}</span></div>`;
+    html += open.map(t => todoItemHTML(t)).join('');
+  }
+  if (completed.length) {
+    html += `<div class="todo-section-header" style="margin-top:24px;"><span class="todo-section-label">Completed — ${completed.length}</span>
+      <button class="btn-icon" onclick="clearCompletedTodos()" style="font-size:11px;color:var(--text3);">Clear completed</button>
+    </div>`;
+    html += completed.map(t => todoItemHTML(t)).join('');
+  }
+  el.innerHTML = html;
+}
+
+function todoItemHTML(t) {
+  const isOverdue = !t.done && t.due_date && t.due_date < today();
+  return `<div class="todo-item${t.done?' done':''}">
+    <div class="todo-check${t.done?' checked':''}" onclick="toggleTodo('${t.id}')">${t.done?'✓':''}</div>
+    <div class="todo-body">
+      <div class="todo-text">${esc(t.text)}</div>
+      <div class="todo-meta">
+        ${t.priority ? `<span class="todo-priority ${t.priority}">${t.priority}</span>` : ''}
+        ${t.due_date ? `<span class="todo-due${isOverdue?' overdue':''}">${isOverdue?'⚠ Overdue · ':'Due: '}${fmtDate(t.due_date)}</span>` : ''}
+        ${t.category ? `<span class="todo-category-tag">${esc(t.category)}</span>` : ''}
+        ${t.done && t.completed_date ? `<span class="todo-due">Done ${fmtDate(t.completed_date)}</span>` : ''}
+      </div>
+      ${t.notes ? `<div style="font-size:12px;color:var(--text3);margin-top:4px;">${esc(t.notes)}</div>` : ''}
+    </div>
+    <button class="btn-icon" onclick="deleteTodo('${t.id}')">✕</button>
+  </div>`;
+}
+
+function toggleTodo(id) {
+  const c = getCurrentCase(); if (!c) return;
+  const t = (c.todos||[]).find(x=>x.id===id); if (!t) return;
+  t.done = !t.done;
+  t.completed_date = t.done ? today() : null;
+  saveState(); renderTodos();
+}
+
+function deleteTodo(id) {
+  const c = getCurrentCase(); if (!c) return;
+  c.todos = (c.todos||[]).filter(t=>t.id!==id);
+  saveState(); renderTodos();
+}
+
+function clearCompletedTodos() {
+  const c = getCurrentCase(); if (!c) return;
+  c.todos = (c.todos||[]).filter(t=>!t.done);
+  saveState(); renderTodos();
+}
+
+function openAddTodoModal() {
+  showModal(`<h2>Add Task</h2>
+    <div class="form-grid">
+      <div class="form-group form-full"><label>Task *</label><input id="td-text" placeholder="e.g. Request police body cam footage"></div>
+      <div class="form-group"><label>Priority</label>
+        <select id="td-priority">
+          <option value="high">High</option>
+          <option value="medium" selected>Medium</option>
+          <option value="low">Low</option>
+        </select>
+      </div>
+      <div class="form-group"><label>Due Date</label><input id="td-due" type="date"></div>
+      <div class="form-group"><label>Category</label>
+        <input id="td-cat" list="todo-cat-list" placeholder="e.g. Investigation">
+        <datalist id="todo-cat-list">
+          <option value="Investigation"><option value="Discovery"><option value="Motions">
+          <option value="Client Communication"><option value="Court Prep"><option value="Sentencing">
+          <option value="Bail"><option value="Immigration"><option value="Diversion">
+          <option value="Administrative"><option value="Research">
+        </datalist>
+      </div>
+      <div class="form-group form-full"><label>Notes</label><textarea id="td-notes" style="min-height:60px;" placeholder="Additional context..."></textarea></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closeModal()">Cancel</button>
+      <button class="btn-primary" onclick="saveTodo()">Add Task</button>
+    </div>`);
+  setTimeout(()=>document.getElementById('td-text')&&document.getElementById('td-text').focus(),100);
+}
+
+function saveTodo() {
+  const text = (document.getElementById('td-text').value||'').trim();
+  if (!text) { alert('Task text is required.'); return; }
+  const c = getCurrentCase(); if (!c) return;
+  if (!c.todos) c.todos = [];
+  c.todos.push({
+    id: genId(),
+    text,
+    priority: document.getElementById('td-priority').value,
+    due_date: document.getElementById('td-due').value,
+    category: document.getElementById('td-cat').value.trim(),
+    notes: document.getElementById('td-notes').value.trim(),
+    done: false,
+    created_date: today(),
+    completed_date: null,
+  });
+  saveState(); closeModal(); renderTodos();
+}
+
+// ═══════════════════════════════════════════════════════
+// GOOGLE CALENDAR INTEGRATION
+// ═══════════════════════════════════════════════════════
+const GCAL_CLIENT_ID = localStorage.getItem('gcal_client_id')||'';
+const GCAL_SCOPES = 'https://www.googleapis.com/auth/calendar.events';
+
+function openGCalAuth() {
+  showModal(`<h2>Google Calendar Integration</h2>
+    <p style="font-size:13px;color:var(--text2);margin-bottom:16px;line-height:1.6;">
+      To sync court dates to Google Calendar, you need a Google OAuth Client ID. This is a one-time setup.<br><br>
+      Steps: Go to <a href="https://console.cloud.google.com" target="_blank" style="color:var(--accent2)">Google Cloud Console</a> → APIs & Services → Credentials → Create OAuth 2.0 Client ID (Web Application) → set Authorized JavaScript origins to <code style="background:var(--surface2);padding:2px 5px;border-radius:3px;">null</code> (for local file use).
+    </p>
+    <div class="form-group" style="margin-bottom:16px;">
+      <label>Google OAuth Client ID</label>
+      <input id="gcal-cid" value="${localStorage.getItem('gcal_client_id')||''}" placeholder="xxxxxxxx.apps.googleusercontent.com">
+    </div>
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closeModal()">Cancel</button>
+      <button class="btn-primary" onclick="saveGCalClientId()">Save & Authorize</button>
+    </div>`);
+}
+
+function saveGCalClientId() {
+  const cid = document.getElementById('gcal-cid').value.trim();
+  if (!cid) { alert('Client ID required.'); return; }
+  localStorage.setItem('gcal_client_id', cid);
+  closeModal();
+  initiateGCalAuth(cid);
+}
+
+function initiateGCalAuth(clientId) {
+  const url = `https://accounts.google.com/o/oauth2/v2/auth?` +
+    `client_id=${encodeURIComponent(clientId)}&` +
+    `redirect_uri=${encodeURIComponent('urn:ietf:wg:oauth:2.0:oob')}&` +
+    `response_type=token&scope=${encodeURIComponent(GCAL_SCOPES)}&prompt=consent`;
+  const win = window.open(url, '_blank', 'width=500,height=600');
+  showModal(`<h2>Paste Authorization Token</h2>
+    <p style="font-size:13px;color:var(--text2);margin-bottom:14px;">Complete authorization in the popup window, then paste the access token here.</p>
+    <div class="form-group"><label>Access Token</label><input id="gcal-token" placeholder="Paste token from Google..."></div>
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closeModal()">Cancel</button>
+      <button class="btn-primary" onclick="saveGCalToken()">Connect</button>
+    </div>`);
+}
+
+function saveGCalToken() {
+  const token = document.getElementById('gcal-token').value.trim();
+  if (!token) { alert('Token required.'); return; }
+  state.gcal_token = token;
+  saveState(); closeModal();
+  document.getElementById('gcal-btn').innerHTML = `<span style="color:var(--green)">✓</span> Google Calendar`;
+  alert('Google Calendar connected! Use the 🗓 button on any event to sync it.');
+}
+
+function syncEventToGCal(eventId) {
+  if (!state.gcal_token) { openGCalAuth(); return; }
+  const c = getCurrentCase(); if (!c) return;
+  const e = (c.events||[]).find(ev=>ev.id===eventId);
+  if (!e) return;
+
+  const startDate = e.date;
+  const timeStr = e.time || '09:00';
+  const startDT = `${startDate}T${timeStr}:00`;
+  const endHour = String(parseInt(timeStr.split(':')[0])+1).padStart(2,'0');
+  const endDT = `${startDate}T${endHour}:${timeStr.split(':')[1]}:00`;
+
+  const event = {
+    summary: `[PD] ${c.client_name} – ${e.type}`,
+    description: `Case: ${c.docket_number||'—'}\nCharge: ${c.charge||'—'}\n${e.description||''}`,
+    location: e.location||'',
+    start: { dateTime: startDT, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone },
+    end:   { dateTime: endDT,   timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone },
+  };
+
+  fetch('https://www.googleapis.com/calendar/v3/calendars/primary/events', {
+    method: 'POST',
+    headers: { 'Authorization': `Bearer ${state.gcal_token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(event)
+  }).then(r => r.json()).then(data => {
+    if (data.id) alert(`✓ Event added to Google Calendar:\n${event.summary}`);
+    else if (data.error && data.error.code === 401) { state.gcal_token = null; saveState(); alert('Google Calendar token expired. Please reconnect.'); }
+    else alert('Error syncing: ' + JSON.stringify(data.error||data));
+  }).catch(err => alert('Network error: ' + err.message));
+}
+
+// ═══════════════════════════════════════════════════════
+// DASHBOARD
+// ═══════════════════════════════════════════════════════
+function showDashboard() {
+  currentCaseId = null;
+  document.getElementById('dashboard-view').style.display = 'block';
+  document.getElementById('case-view').style.display = 'none';
+  document.getElementById('empty-state').style.display = 'none';
+  // Clear sidebar active state
+  document.querySelectorAll('.case-item').forEach(el => el.classList.remove('active'));
+  renderDashboard();
+}
+
+function renderDashboard() {
+  const filterVal = (document.getElementById('dash-filter')||{}).value || 'active';
+  const sortVal   = (document.getElementById('dash-sort')||{}).value  || 'name';
+  const q = ((document.getElementById('dash-search')||{}).value || '').toLowerCase();
+
+  let cases = [...state.cases];
+
+  // Filter
+  if (filterVal === 'active')            cases = cases.filter(c => !c.bench_warrant && !c.case_closed && !c.case_downgraded);
+  else if (filterVal === 'bench_warrant') cases = cases.filter(c => c.bench_warrant);
+  else if (filterVal === 'closed')        cases = cases.filter(c => c.case_closed);
+  else if (filterVal === 'downgraded')    cases = cases.filter(c => c.case_downgraded);
+  else if (filterVal === 'detained')      cases = cases.filter(c => !c.bench_warrant && c.detained);
+  else if (filterVal === 'imm')           cases = cases.filter(c => c.immigration_issues);
+  else if (filterVal === 'pending_sentencing') cases = cases.filter(c => c.stage === 'pending_sentencing');
+  else if (filterVal === 'competency')    cases = cases.filter(c => c.competency_issue);
+  else if (filterVal === 'upcoming') {
+    const now = new Date(); const end = new Date(); end.setDate(end.getDate()+7);
+    cases = cases.filter(c => (c.events||[]).some(e => { const d=new Date(e.date); return d>=now && d<=end; }));
+  }
+
+  // Search
+  if (q) cases = cases.filter(c =>
+    (c.client_name||'').toLowerCase().includes(q) ||
+    (c.docket_number||'').toLowerCase().includes(q) ||
+    (c.indictment_number||'').toLowerCase().includes(q) ||
+    (c.charge||'').toLowerCase().includes(q) ||
+    (c.judge||'').toLowerCase().includes(q) ||
+    (c.prosecutor||'').toLowerCase().includes(q)
+  );
+
+  // Sort
+  cases.sort((a,b) => {
+    if (sortVal === 'name') return (a.client_name||'').localeCompare(b.client_name||'');
+    if (sortVal === 'next_date') {
+      const da = getNextEventDate(a)||'9999', db = getNextEventDate(b)||'9999';
+      return da.localeCompare(db);
+    }
+    if (sortVal === 'stage') return (a.stage||'').localeCompare(b.stage||'');
+    if (sortVal === 'created') return (b.created||'').localeCompare(a.created||'');
+    return 0;
+  });
+
+  document.getElementById('dash-count').textContent = `${cases.length} case${cases.length!==1?'s':''}`;
+
+  // Upcoming strip — court dates in next 7 days across ALL active cases
+  const now = new Date(); const end7 = new Date(); end7.setDate(end7.getDate()+7);
+  const upcomingEvents = [];
+  state.cases.filter(c=>!c.bench_warrant).forEach(c => {
+    (c.events||[]).forEach(e => {
+      const d = new Date(e.date);
+      if (d >= now && d <= end7) upcomingEvents.push({c, e});
+    });
+  });
+  upcomingEvents.sort((a,b) => a.e.date.localeCompare(b.e.date));
+  const strip = document.getElementById('dash-upcoming-strip');
+  if (upcomingEvents.length) {
+    strip.innerHTML = `<div class="upcoming-strip">📅 <strong>This week:</strong>
+      ${upcomingEvents.map(({c,e}) =>
+        `<span class="upcoming-pill" onclick="selectCase('${c.id}')">${fmtDate(e.date)} · ${c.client_name} — ${e.type}</span>`
+      ).join('')}
+    </div>`;
+  } else {
+    strip.innerHTML = '';
+  }
+
+  // Table
+  const tableEl = document.getElementById('dash-table');
+  if (!cases.length) {
+    tableEl.innerHTML = `<div style="color:var(--text3);font-size:13px;padding:32px 0;text-align:center;">No cases match this filter.</div>`;
+    return;
+  }
+
+  const rows = cases.map(c => {
+    const nextDate = getNextEventDate(c);
+    const nextEvt = nextDate ? (c.events||[]).filter(e=>e.date>=today()).sort((a,b)=>a.date.localeCompare(b.date))[0] : null;
+    const openTodos = (c.todos||[]).filter(t=>!t.done).length;
+    const overdueToday = today();
+    const overdueTodos = (c.todos||[]).filter(t=>!t.done && t.due_date && t.due_date < overdueToday).length;
+
+    const statusBadges = [];
+    if (c.bench_warrant)    statusBadges.push(`<span class="badge badge-bw">🚨 BW</span>`);
+    else if (c.case_closed) statusBadges.push(`<span class="badge badge-closed">✓ Closed</span>`);
+    else if (c.case_downgraded) statusBadges.push(`<span class="badge badge-downgraded">⬇ Downgraded</span>`);
+    else if (c.detained)    statusBadges.push(`<span class="badge badge-detained">⛓ Detained</span>`);
+    else                    statusBadges.push(`<span class="badge badge-out">Out</span>`);
+    if (c.immigration_issues) statusBadges.push(`<span class="badge badge-imm">Imm.</span>`);
+    if (c.competency_issue)   statusBadges.push(`<span class="badge" style="background:rgba(167,139,250,0.15);color:#c4b5fd;">🧠</span>`);
+
+    return `<tr class="dash-tr${c.bench_warrant?' bw-row':''}" onclick="selectCase('${c.id}')">
+      <td class="dash-td">
+        <div class="dash-name">${esc(c.client_name||'Unnamed')}</div>
+        <div class="dash-sub">${esc(c.docket_number||'')}${c.indictment_number?' · Ind. '+esc(c.indictment_number):''}</div>
+      </td>
+      <td class="dash-td" style="max-width:200px;">
+        <div style="font-size:13px;color:var(--text2);">${esc(c.charge||'—')}</div>
+      </td>
+      <td class="dash-td"><div style="display:flex;gap:4px;flex-wrap:wrap;">${statusBadges.join('')}</div></td>
+      <td class="dash-td">
+        ${c.stage ? `<span class="badge badge-stage">${stageText(c.stage)}</span>` : '<span style="color:var(--text3);">—</span>'}
+      </td>
+      <td class="dash-td">
+        <div style="font-size:13px;${nextDate&&nextDate<=today()?'color:var(--red);font-weight:600;':nextDate?'color:var(--text);':'color:var(--text3);'}">
+          ${nextDate ? fmtDate(nextDate) : '—'}
+        </div>
+        ${nextEvt ? `<div class="dash-sub">${esc(nextEvt.type)}</div>` : ''}
+      </td>
+      <td class="dash-td">
+        <div style="font-size:13px;color:var(--text2);">${esc(c.judge||'—')}</div>
+      </td>
+      <td class="dash-td">
+        ${openTodos > 0
+          ? `<span style="font-size:12px;color:${overdueTodos>0?'var(--red)':'var(--text2)'};">${openTodos} task${openTodos!==1?'s':''}${overdueTodos>0?' ('+overdueTodos+' overdue)':''}</span>`
+          : '<span style="color:var(--text3);font-size:12px;">—</span>'}
+      </td>
+    </tr>`;
+  }).join('');
+
+  tableEl.innerHTML = `<table class="dash-table">
+    <thead>
+      <tr>
+        <th class="dash-th">Client</th>
+        <th class="dash-th">Charge</th>
+        <th class="dash-th">Status</th>
+        <th class="dash-th">Stage</th>
+        <th class="dash-th">Next Date</th>
+        <th class="dash-th">Judge</th>
+        <th class="dash-th">Open Tasks</th>
+      </tr>
+    </thead>
+    <tbody>${rows}</tbody>
+  </table>`;
+}
+
+// ═══════════════════════════════════════════════════════
+// BACKUP / EXPORT
+// ═══════════════════════════════════════════════════════
+function exportData() {
+  const blob = new Blob([JSON.stringify(state, null, 2)], {type:'application/json'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = `pd_cases_backup_${today()}.json`;
+  a.click(); URL.revokeObjectURL(url);
+}
+
+function importData() {
+  const inp = document.createElement('input'); inp.type='file'; inp.accept='.json';
+  inp.onchange = e => {
+    const file = e.target.files[0]; if(!file) return;
+    const reader = new FileReader();
+    reader.onload = ev => {
+      try {
+        const imported = JSON.parse(ev.target.result);
+        if (!imported.cases) { alert('Invalid backup file.'); return; }
+        if (confirm(`Import ${imported.cases.length} cases? This will MERGE with existing data.`)) {
+          const existingIds = new Set(state.cases.map(c=>c.id));
+          imported.cases.forEach(c => { if(!existingIds.has(c.id)) state.cases.push(c); });
+          saveState(); renderSidebar(); renderStatBar();
+          alert('Import complete.');
+        }
+      } catch { alert('Could not read file.'); }
+    };
+    reader.readAsText(file);
+  };
+  inp.click();
+}
+
+// Keyboard shortcut: Ctrl+E to export
+document.addEventListener('keydown', e => {
+  if ((e.ctrlKey||e.metaKey) && e.key==='e') { e.preventDefault(); exportData(); }
+  if ((e.ctrlKey||e.metaKey) && e.key==='n') { e.preventDefault(); openNewCaseModal(); }
+});
+
+// Add export/import buttons to sidebar header
+document.querySelector('.sidebar-header').insertAdjacentHTML('beforeend', `
+  <div style="display:flex;gap:6px;margin-top:8px;">
+    <button onclick="exportData()" style="flex:1;padding:5px;background:var(--surface2);border:1px solid var(--border);color:var(--text2);font-size:11px;border-radius:4px;cursor:pointer;font-family:var(--font-ui);">⬇ Backup</button>
+    <button onclick="importData()" style="flex:1;padding:5px;background:var(--surface2);border:1px solid var(--border);color:var(--text2);font-size:11px;border-radius:4px;cursor:pointer;font-family:var(--font-ui);">⬆ Import</button>
+  </div>
+`);
+
+// ═══════════════════════════════════════════════════════
+// UTILS
+// ═══════════════════════════════════════════════════════
+function esc(s) { return (s||'').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+// ═══════════════════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════════════════
+loadState();
+renderSidebar();
+renderStatBar();
+showDashboard();
+if (state.gcal_token) {
+  document.getElementById('gcal-btn').innerHTML = `<span style="color:var(--green)">✓</span> Google Calendar`;
+}
+</script>
+</body>
+</html>
